@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f8f8f6">
+  <title>Art Agent</title>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23262722'/%3E%3Cpath d='M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z' fill='%23f3eedb'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=9">
+</head>
+
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Barra lateral">
+      <button type="button" id="brandRefresh" class="brand" title="Recarregar página (F5)"
+        aria-label="Recarregar página">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <strong>Art Agent</strong>
+          <small>Estúdio Pessoal</small>
+        </div>
+      </button>
+
+      <div class="side-label">ESPAÇO DE TRABALHO</div>
+      <nav aria-label="Navegação principal">
+        <button class="nav active" data-page="chat">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </span>
+          <span>Conversar</span>
+          <span id="chatBusyDot" class="nav-busy-dot hidden" title="Resposta em andamento"></span>
+        </button>
+        <button class="nav" data-page="memory">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+          </span>
+          <span>Memória</span>
+        </button>
+        <button class="nav" data-page="settings">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </span>
+          <span>Configurações</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom" id="sidebarStatus">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-copy">
+          <span id="statusTitle">Assistente pessoal</span>
+          <div class="side-foot" id="statusModel">Configurar IA</div>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <canvas id="cursorTrailCanvas" class="cursor-trail-canvas" aria-hidden="true"></canvas>
+
+      <header class="topbar">
+        <button type="button" id="mobileBrandRefresh" class="mobile-brand" title="Recarregar página (F5)"
+          aria-label="Recarregar página">
+          <span class="logo small" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" />
+            </svg>
+          </span>
+          <span>Art Agent</span>
+        </button>
+        <div class="breadcrumbs">
+          <span>Art Agent</span>
+          <i>/</i>
+          <b id="currentSection">Conversar</b>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="activeModelPill" class="model-pill" title="Abrir configurações da IA">
+            <span class="pill-dot"></span>
+            <span id="activeModelText">Sem chave</span>
+          </button>
+          <button type="button" id="errorBell" class="icon-action bell" title="Erros da sessão"
+            aria-label="Abrir log de erros">
+            <svg class="bell-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+              <path d="M10 21h4" />
+            </svg>
+            <span id="errorBadge" class="badge hidden">0</span>
+          </button>
+          <button type="button" class="profile" id="profile" aria-label="Perfil do Art" aria-expanded="false">
+            <span class="avatar">A</span>
+            <span class="profile-label">Art</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="profile-pop" id="profilePop" role="dialog" aria-label="Resumo do Art">
+        <div class="profile-card-head">
+          <span class="avatar large">A</span>
+          <div>
+            <b>Art</b>
+            <p id="profileProviderLine">Assistente pessoal</p>
+          </div>
+        </div>
+        <div id="profileStats">0 respostas · 0 memórias</div>
+        <div class="profile-quick-links">
+          <button type="button" class="quick-link" data-jump="memory">Ver memórias</button>
+          <button type="button" class="quick-link" data-jump="settings">Configurar IA</button>
+        </div>
+      </div>
+
+      <section id="chat" class="page chat-page shown">
+        <div class="chat-top" aria-label="Conversa e esforço">
+          <div class="conversa-row">
+            <span class="conversa-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </span>
+            <select id="conversaSelect" class="conversa-select" aria-label="Escolher conversa"></select>
+            <button type="button" id="novaConversa" class="conversa-new" title="Nova conversa"
+              aria-label="Criar nova conversa">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" id="apagarConversa" class="conversa-new conversa-del"
+              title="Apagar conversa atual" aria-label="Apagar conversa atual">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+          </div>
+          <div class="esforco-bar" role="group" aria-label="Esforço de raciocínio">
+            <span class="esforco-titulo">Esforço</span>
+            <div id="esforcoSeg" class="esforco-seg"></div>
+            <span id="esforcoEstado" class="esforco-estado" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="chat-head compact">
+          <button type="button" class="clear" id="clearChat" title="Apagar histórico da conversa">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M8 6V4h8v2" />
+              <path d="M19 6l-1 14H6L5 6" />
+            </svg>
+            <span>Limpar conversa</span>
+          </button>
+        </div>
+
+        <div id="welcomeState" class="welcome-state">
+          <div class="welcome-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" />
+            </svg>
+          </div>
+          <span class="eyebrow">POR ONDE COMEÇAMOS?</span>
+          <p class="welcome-sub">Escolha um ponto de partida ou escreva livremente abaixo.</p>
+          <div class="suggestions">
+            <button type="button" class="suggestion"
+              data-prompt="Ajude-me a organizar minhas ideias sobre um tema importante">
+              <span class="sugg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                  <path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2z" />
+                </svg>
+              </span>
+              <span class="sugg-copy">
+                <strong>Organizar ideias</strong>
+                <small>Estruture pensamentos em passos claros</small>
+              </span>
+              <b aria-hidden="true">↗</b>
+            </button>
+            <button type="button" class="suggestion"
+              data-prompt="Explique um assunto complexo de forma simples e direta">
+              <span class="sugg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+              </span>
+              <span class="sugg-copy">
+                <strong>Entender um assunto</strong>
+                <small>Explicações simples sem rodeios</small>
+              </span>
+              <b aria-hidden="true">↗</b>
+            </button>
+            <button type="button" class="suggestion"
+              data-prompt="Me ajude a planejar e começar um projeto novo do zero">
+              <span class="sugg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                </svg>
+              </span>
+              <span class="sugg-copy">
+                <strong>Começar um projeto</strong>
+                <small>Defina escopo, etapas e prioridades</small>
+              </span>
+              <b aria-hidden="true">↗</b>
+            </button>
+          </div>
+        </div>
+
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <div class="composer-wrap">
+          <div id="apiSuggest" class="api-suggest hidden" role="listbox"
+            aria-label="APIs disponíveis para mencionar"></div>
+          <form id="chatForm" class="composer">
+            <textarea id="messageInput" rows="1"
+              placeholder="Mensagem para o Art… use @ para acionar uma API"
+              aria-label="Mensagem para o Art"></textarea>
+            <div class="composer-actions">
+              <button type="button" class="icon-btn" id="voice" title="Ditado por voz" aria-label="Ditado por voz"
+                aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <path d="M12 19v4" />
+                  <path d="M8 23h8" />
+                </svg>
+              </button>
+              <button type="submit" id="sendBtn" class="send" title="Enviar mensagem (Enter)"
+                aria-label="Enviar mensagem">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 19V5" />
+                  <path d="M5 12l7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+          </form>
+          <div class="hint">Art pode cometer erros. Confira informações importantes · Shift+Enter para quebrar linha
+          </div>
+        </div>
+
+        <div id="recursosPanel" class="recursos-dock" data-aberto="false">
+          <div id="recursosBody" class="recursos-body" aria-hidden="true">
+            <header class="recursos-head">
+              <div>
+                <span class="eyebrow">SESSÃO ATUAL</span>
+                <b>Recursos</b>
+              </div>
+              <button type="button" id="recursosClose" class="recursos-close"
+                aria-label="Fechar painel de recursos">×</button>
+            </header>
+            <div id="recursosContent" class="recursos-content"></div>
+          </div>
+          <button type="button" id="recursosToggle" class="recursos-toggle" aria-controls="recursosBody"
+            aria-expanded="false" aria-label="Abrir painel de recursos">
+            <span class="recursos-toggle-text">Recursos</span>
+            <span id="recursosBadge" class="recursos-badge hidden">0</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="memory" class="page">
+        <div class="page-title">
+          <span class="eyebrow">CONTEXTO DO ART</span>
+          <h1>Memória</h1>
+          <p>O que Art pode consultar para dar continuidade e personalidade às suas conversas.</p>
+        </div>
+
+        <div class="memory-tabs" role="tablist">
+          <button type="button" class="memory-tab active" data-memory="memories" role="tab">Memórias</button>
+          <button type="button" class="memory-tab" data-memory="skills" role="tab">Skills</button>
+          <button type="button" class="memory-tab" data-memory="apis" role="tab">APIs</button>
+          <button type="button" class="memory-tab" data-memory="thoughts" role="tab">Registros</button>
+        </div>
+
+        <div id="memoriesPane" class="memory-pane">
+          <div class="section-intro">
+            <div>
+              <h2>Memórias salvas</h2>
+              <p>Adicione, pesquise ou remova informações usadas como contexto automático.</p>
+            </div>
+            <span class="count-pill" id="memoryCount">0 itens</span>
+          </div>
+
+          <form id="memoryForm" class="memory-add">
+            <input id="memoryInput" placeholder="Ex.: Prefiro respostas diretas e exemplos em Python"
+              aria-label="Nova memória">
+            <button type="submit" class="primary">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              <span>Adicionar</span>
+            </button>
+          </form>
+
+          <div class="memory-filter-row">
+            <input id="memorySearch" type="search" placeholder="Filtrar memórias salvas..."
+              aria-label="Filtrar memórias">
+          </div>
+
+          <div id="memoryList" class="memory-list"></div>
+        </div>
+
+        <div id="skillsPane" class="memory-pane hidden">
+          <div class="section-intro">
+            <div>
+              <h2>Skills</h2>
+              <p>Capacidades adicionais disponíveis em <code>backend/skills</code>.</p>
+            </div>
+          </div>
+          <div id="skillsList" class="catalog-list"></div>
+        </div>
+
+        <div id="apisPane" class="memory-pane hidden">
+          <div class="section-intro">
+            <div>
+              <h2>APIs internas</h2>
+              <p>Ferramentas nativas e módulos locais disponíveis em <code>backend/API</code>.</p>
+            </div>
+          </div>
+          <div id="apisList" class="catalog-list"></div>
+        </div>
+
+        <div id="thoughtsPane" class="memory-pane hidden">
+          <div class="section-intro">
+            <div>
+              <h2>Registros de conversa</h2>
+              <p>Esforço, rascunho interno, auditoria e fontes de cada resposta.</p>
+            </div>
+          </div>
+          <div class="privacy-note">Aqui aparecem o esforço de raciocínio, o rascunho interno real (quando houve),
+            a auditoria e as perguntas de repensamento de cada resposta.</div>
+          <div id="thoughtsList" class="catalog-list"></div>
+        </div>
+      </section>
+
+      <section id="settings" class="page">
+        <div class="page-title">
+          <span class="eyebrow">PREFERÊNCIAS</span>
+          <h1>Configurações</h1>
+          <p>Personalize a conexão da IA, a aparência e as instruções internas do Art.</p>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="ia" role="tab">IA</button>
+          <button type="button" class="tab" data-tab="personalizacao" role="tab">Aparência</button>
+          <button type="button" class="tab" data-tab="prompts" role="tab">Prompts</button>
+          <button type="button" class="tab" data-tab="ferramentas" role="tab">Ferramentas</button>
+        </div>
+
+        <div id="ia" class="settings-panel">
+          <div class="panel-heading">
+            <div class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 2v4" />
+                <path d="M12 18v4" />
+                <path d="M4.93 4.93l2.83 2.83" />
+                <path d="M16.24 16.24l2.83 2.83" />
+                <path d="M2 12h4" />
+                <path d="M18 12h4" />
+                <path d="M4.93 19.07l2.83-2.83" />
+                <path d="M16.24 7.76l2.83-2.83" />
+              </svg>
+            </div>
+            <div>
+              <h2>Conexão da IA</h2>
+              <p>Configure qualquer provedor compatível com a API OpenAI.</p>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <label>Provedor
+              <select id="provider">
+                <option>OpenAI</option>
+                <option>DeepSeek</option>
+                <option>Google Gemini</option>
+                <option>OpenRouter</option>
+                <option>Groq</option>
+                <option>Mistral</option>
+                <option>xAI</option>
+                <option>Together AI</option>
+                <option>Ollama</option>
+                <option>Personalizado</option>
+              </select>
+            </label>
+
+            <label>URL base
+              <input id="baseUrl" placeholder="https://api.openai.com/v1" spellcheck="false">
+            </label>
+          </div>
+
+          <label>Chave da API
+            <div class="input-with-action">
+              <input id="apiKey" type="password" placeholder="Cole sua chave de API" autocomplete="off">
+              <button type="button" id="toggleApiKey" class="refresh" title="Mostrar ou ocultar chave"
+                aria-label="Mostrar ou ocultar chave da API">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </label>
+
+          <p id="remoteKeyNote" class="tool-note hidden">Você está acessando o Art pela rede: a chave da IA
+            continua salva apenas no computador onde o programa roda. Aqui ela não aparece e não é alterada.</p>
+
+          <label>Modelo
+            <div class="model-row">
+              <select id="model">
+                <option value="gpt-4o-mini">gpt-4o-mini</option>
+              </select>
+              <button type="button" class="refresh" id="refreshModels" title="Atualizar lista de modelos"
+                aria-label="Atualizar lista de modelos">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M23 4v6h-6" />
+                  <path d="M1 20v-6h6" />
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                </svg>
+              </button>
+            </div>
+          </label>
+
+          <div class="form-footer">
+            <button type="button" id="saveConfig" class="primary">Salvar conexão</button>
+            <span id="configStatus" class="inline-status"></span>
+          </div>
+        </div>
+
+        <div id="personalizacao" class="settings-panel hidden">
+          <div class="panel-heading">
+            <div class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="5" />
+                <path d="M12 1v2" />
+                <path d="M12 21v2" />
+                <path d="M4.22 4.22l1.42 1.42" />
+                <path d="M18.36 18.36l1.42 1.42" />
+                <path d="M1 12h2" />
+                <path d="M21 12h2" />
+                <path d="M4.22 19.78l1.42-1.42" />
+                <path d="M18.36 5.64l1.42-1.42" />
+              </svg>
+            </div>
+            <div>
+              <h2>Aparência</h2>
+              <p>Ajuste o tema visual, o conforto de leitura e o rastro luminoso do cursor.</p>
+            </div>
+          </div>
+
+          <label>Tema
+            <select id="theme">
+              <option value="claro">Claro (Ovo &amp; Marfim)</option>
+              <option value="escuro">Escuro (Grafite &amp; Ouro)</option>
+            </select>
+          </label>
+
+          <div class="theme-cards" aria-label="Pré-visualização de temas">
+            <button type="button" class="theme-card active" data-theme-choice="claro">
+              <span class="theme-preview light-prev">
+                <i></i><b></b>
+              </span>
+              <span class="theme-card-label">
+                <strong>Claro</strong>
+                <small>Abas ovo claro e páginas suaves</small>
+              </span>
+            </button>
+            <button type="button" class="theme-card" data-theme-choice="escuro">
+              <span class="theme-preview dark-prev">
+                <i></i><b></b>
+              </span>
+              <span class="theme-card-label">
+                <strong>Escuro</strong>
+                <small>Grafite suave para leitura noturna</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="appearance-toggles">
+            <label class="toggle-row">
+              <span>
+                <strong>Rastro luminoso amarelado no cursor</strong>
+                <small>Cria um brilho quente muito sutil ao passar o mouse pelas páginas</small>
+              </span>
+              <input type="checkbox" id="cursorTrailToggle" checked>
+            </label>
+          </div>
+        </div>
+
+        <div id="prompts" class="settings-panel hidden">
+          <div class="panel-heading">
+            <div class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+            </div>
+            <div>
+              <h2>Prompts internos</h2>
+              <p>Edite as instruções usadas internamente pelo assistente em <code>data/prompts.json</code>.</p>
+            </div>
+          </div>
+          <div id="promptEditors"></div>
+          <div class="form-footer">
+            <button type="button" id="savePrompts" class="primary">Salvar prompts</button>
+            <button type="button" id="addPrompt" class="secondary">Novo prompt</button>
+            <span id="promptStatus" class="inline-status"></span>
+          </div>
+        </div>
+
+        <div id="ferramentas" class="settings-panel hidden">
+          <div class="panel-heading">
+            <div class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+            </div>
+            <div>
+              <h2>Ferramentas do Art</h2>
+              <p>Leitura de páginas por HTTP puro; o Chromium é usado apenas para interagir (mouse/OCR).</p>
+            </div>
+          </div>
+          <div id="toolsBody" class="tools-body">
+            <div class="empty-state">Carregando ferramentas…</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" id="permissionFab" class="permission-fab hidden" title="Permissões pendentes"
+    aria-label="Permissões pendentes">
+    <span class="permission-fab-dot" aria-hidden="true"></span>
+    <span>Permissões · <b id="permissionFabCount">0</b></span>
+  </button>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <dialog id="artUiModal" class="error-modal art-ui-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">INTERFACE DO ART</span>
+        <h2 id="artUiModalTitle">Detalhes</h2>
+      </div>
+      <button type="button" id="closeArtUiModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <p id="artUiModalText" class="modal-description hidden"></p>
+    <div id="artUiModalBody" class="art-ui-modal-body hidden"></div>
+    <div id="artUiModalFields" class="art-ui-fields hidden"></div>
+    <div id="artUiModalFooter" class="modal-footer"></div>
+  </dialog>
+
+  <dialog id="confirmModal" class="error-modal confirm-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">CONFIRMAÇÃO</span>
+        <h2 id="confirmTitle">Confirmar ação</h2>
+      </div>
+      <button type="button" id="closeConfirmModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <p id="confirmMessage" class="modal-description">Tem certeza?</p>
+    <div class="modal-footer">
+      <button type="button" id="cancelConfirmBtn" class="secondary">Cancelar</button>
+      <button type="button" id="acceptConfirmBtn" class="primary danger-btn">Confirmar</button>
+    </div>
+  </dialog>
+
+  <dialog id="catalogModal" class="error-modal catalog-modal">
+  <div class="modal-head">
+    <div>
+      <span id="catalogModalEyebrow" class="eyebrow">DETALHES</span>
+      <div class="catalog-modal-title-row">
+        <h2 id="catalogModalTitle">Item</h2>
+        <span id="catalogModalBadge" class="catalog-badge">Skill</span>
+      </div>
+    </div>
+    <button type="button" id="closeCatalogModal" class="modal-close" aria-label="Fechar">×</button>
+  </div>
+  <div id="catalogModalMeta" class="catalog-modal-meta"></div>
+  <div id="catalogModalLinks" class="catalog-modal-links hidden"></div>
+  <div id="catalogModalFunctions" class="catalog-modal-functions hidden"></div>
+  <div id="catalogModalBody" class="catalog-modal-body"></div>
+  <div class="modal-footer">
+    <button type="button" id="toggleCatalogRaw" class="secondary hidden">Ver Markdown bruto</button>
+    <button type="button" id="copyCatalogContent" class="secondary">Copiar conteúdo</button>
+    <button type="button" id="dismissCatalogModal" class="primary">Fechar</button>
+  </div>
+</dialog>
+
+<dialog id="errorModal" class="error-modal">
+  <div class="modal-head">
+    <div>
+      <span class="eyebrow">DIAGNÓSTICO</span>
+      <h2>Erros desta sessão</h2>
+    </div>
+    <button type="button" id="closeErrorModal" class="modal-close" aria-label="Fechar">×</button>
+  </div>
+  <p class="modal-description">Os erros ficam disponíveis enquanto o programa está aberto. O arquivo é removido ao encerrar a sessão.</p>
+  <pre id="errorLog" class="error-log">Carregando log…</pre>
+  <div class="modal-footer">
+    <span id="errorLogCount">0 registros</span>
+    <button type="button" id="refreshErrorLog" class="secondary">Atualizar</button>
+    <button type="button" id="dismissErrorModal" class="primary">Fechar</button>
+  </div>
+</dialog>
+
+  <dialog id="permissionModal" class="error-modal permission-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">PERMISSÃO NECESSÁRIA</span>
+        <h2 id="permissionTitle">O Art precisa da sua autorização</h2>
+      </div>
+      <button type="button" id="closePermissionModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <p class="modal-description">Nada é instalado sem a sua confirmação. Leia com calma e escolha.</p>
+    <div id="permissionList" class="permission-list hidden"></div>
+    <div class="permission-card">
+      <p id="permissionDetail" class="permission-detail"></p>
+      <div id="permissionProgress" class="permission-progress hidden"></div>
+      <div id="permissionQueue" class="permission-queue hidden"></div>
+    </div>
+    <label class="toggle-row permission-remember">
+      <span>
+        <strong>Lembrar esta escolha</strong>
+        <small>Não perguntar de novo para este mesmo item</small>
+      </span>
+      <input type="checkbox" id="permissionRemember">
+    </label>
+    <div class="modal-footer">
+      <span id="permissionCount" class="inline-status"></span>
+      <button type="button" id="permissionReject" class="secondary">Recusar</button>
+      <button type="button" id="permissionAccept" class="primary">Permitir</button>
+    </div>
+  </dialog>
+
+  <dialog id="accessModal" class="error-modal access-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">ACESSO PELA REDE</span>
+        <h2>Código de acesso</h2>
+      </div>
+      <button type="button" id="closeAccessModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <p id="accessMessage" class="modal-description"></p>
+    <div class="permission-card access-card">
+      <input id="accessCode" type="text" inputmode="numeric" autocomplete="one-time-code"
+        maxlength="10" placeholder="000000" aria-label="Código de acesso">
+      <p id="accessError" class="access-error hidden"></p>
+    </div>
+    <p class="tool-note">O código aparece no computador onde o Art está rodando, em Configurações &gt; Ferramentas.</p>
+    <div class="modal-footer">
+      <button type="button" id="accessCancel" class="secondary">Agora não</button>
+      <button type="button" id="accessConfirm" class="primary">Entrar</button>
+    </div>
+  </dialog>
+
+  <dialog id="browserModal" class="error-modal browser-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">CHROMIUM DO ART</span>
+        <h2 id="browserModalHost">Navegador</h2>
+        <p id="browserModalUrl" class="browser-modal-url"></p>
+      </div>
+      <button type="button" id="closeBrowserModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <div class="browser-modal-frame">
+      <img id="browserModalImg" alt="Tela ampliada do Chromium do Art">
+    </div>
+    <div id="browserModalStrip" class="browser-modal-strip"></div>
+    <div class="modal-footer">
+      <a id="browserModalLink" class="secondary browser-modal-link" href="#" target="_blank"
+        rel="noopener noreferrer">Abrir a página</a>
+      <button type="button" id="dismissBrowserModal" class="primary">Fechar</button>
+    </div>
+  </dialog>
+
+  <script src="/art-config.js"></script>
+  <script src="app.js?v=12"></script>
+</body>
+
+</html>

@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3efe2">
+  <title>Art Agent — Ícone</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #262722;
+      --ink-soft: #5c5b52;
+      --muted: #84837a;
+      --line: #e7e5dc;
+      --line-strong: #d8d4c6;
+      --paper: #ffffff;
+      --canvas: #f9f9f7;
+      --sidebar: #f3efe2;
+      --accent: #a8893e;
+      --accent-strong: #8c6f2a;
+      --accent-pale: #f3eedd;
+      --cream: #f3eedb;
+      --danger: #b85042;
+      --shadow: 0 18px 48px rgba(34, 32, 22, 0.10);
+      --shadow-sm: 0 2px 10px rgba(34, 32, 22, 0.05);
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      padding: clamp(16px, 3vw, 40px);
+      background:
+        radial-gradient(1100px 520px at 8% -8%, rgba(246, 226, 150, 0.18), transparent 60%),
+        var(--canvas);
+      color: var(--ink);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 22px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-mark {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      background: linear-gradient(140deg, #2b2c27, #1a1b17);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-sm);
+      flex: none;
+    }
+
+    .brand-mark svg { width: 30px; height: 30px; }
+
+    .hero h1 {
+      margin: 2px 0 3px;
+      font-size: clamp(21px, 2.6vw, 27px);
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+    }
+
+    .hero p { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+    .eyebrow {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-strong);
+    }
+
+    .hero-badge {
+      margin-left: auto;
+      padding: 7px 13px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(16px, 2.4vw, 26px);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -0.2px;
+    }
+
+    .card h3 {
+      margin: 20px 0 8px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ---------- Palco de prévia ---------- */
+    .stage {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      min-height: 320px;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      overflow: hidden;
+      transition: background-color 0.2s;
+    }
+
+    .stage.bg-claro { background: var(--sidebar); }
+    .stage.bg-escuro { background: #1d1e1b; }
+    .stage.bg-xadrez {
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #e9e7de 25%, transparent 25%),
+        linear-gradient(-45deg, #e9e7de 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e9e7de 75%),
+        linear-gradient(-45deg, transparent 75%, #e9e7de 75%);
+      background-size: 22px 22px;
+      background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+    }
+
+    .stage-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--canvas);
+    }
+
+    .stage-switch button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: transparent;
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .stage-switch button[aria-pressed="true"] {
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .icon-big {
+      width: min(256px, 62vw);
+      aspect-ratio: 1;
+      filter: drop-shadow(0 20px 34px rgba(26, 27, 23, 0.28));
+    }
+
+    .icon-big svg { width: 100%; height: 100%; display: block; }
+
+    .sizes-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .size-tile {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--canvas);
+      padding: 12px 8px 9px;
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+    }
+
+    .size-tile .slot {
+      display: grid;
+      place-items: center;
+      min-height: 56px;
+    }
+
+    .size-tile svg { display: block; }
+    .size-tile small {
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .size-tile .checker {
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #eee9df 25%, transparent 25%),
+        linear-gradient(-45deg, #eee9df 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee9df 75%),
+        linear-gradient(-45deg, transparent 75%, #eee9df 75%);
+      background-size: 10px 10px;
+      background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+    }
+
+    /* ---------- Coluna lateral ---------- */
+    .actions { display: grid; gap: 9px; }
+
+    button.primary,
+    button.ghost,
+    button.mini {
+      appearance: none;
+      font: inherit;
+      cursor: pointer;
+      border-radius: 11px;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
+    }
+
+    button.primary {
+      border: 1px solid #1f201b;
+      background: #262722;
+      color: #f6f4ec;
+      font-weight: 650;
+      padding: 11px 16px;
+    }
+
+    button.primary:hover { background: #33342d; transform: translateY(-1px); }
+
+    button.ghost {
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+      color: var(--ink-soft);
+      padding: 10px 15px;
+      font-weight: 600;
+    }
+
+    button.ghost:hover { background: var(--accent-pale); color: var(--ink); }
+
+    .hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+    .prompt-box {
+      width: 100%;
+      min-height: 168px;
+      resize: vertical;
+      padding: 12px 13px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--canvas);
+      color: var(--ink-soft);
+      font: 12px/1.6 var(--mono);
+    }
+
+    .row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .live-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      max-width: min(360px, calc(100vw - 40px));
+      padding: 12px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      font-size: 12.5px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+    }
+
+    .live-toast.show { opacity: 1; transform: translateY(0); }
+    .live-toast.erro { border-color: var(--danger); color: var(--danger); }
+
+    footer {
+      color: var(--muted);
+      font-size: 11.5px;
+      text-align: center;
+      padding-bottom: 8px;
+    }
+
+    /* ---------- Modal do processo ---------- */
+    dialog {
+      width: min(760px, calc(100vw - 32px));
+      max-height: min(84dvh, 780px);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: clamp(18px, 3vw, 30px);
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 30px 90px rgba(24, 23, 18, 0.35);
+    }
+
+    dialog::backdrop { background: rgba(28, 27, 22, 0.45); backdrop-filter: blur(3px); }
+
+    dialog h2 { margin: 4px 0 16px; font-size: 20px; letter-spacing: -0.4px; }
+
+    dialog h3 {
+      margin: 20px 0 6px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-strong);
+    }
+
+    dialog p, dialog li { color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
+
+    .process-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin: 12px 0 4px;
+    }
+
+    .swatch {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--canvas);
+    }
+
+    .swatch i { display: block; height: 46px; }
+    .swatch span { display: block; padding: 7px 9px; font-size: 10.5px; color: var(--ink-soft); }
+    .swatch code { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+    .dialog-close {
+      position: sticky;
+      top: 0;
+      float: right;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .dialog-close:hover { background: var(--accent-pale); color: var(--ink); }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero-badge { margin-left: 0; }
+      .stage { min-height: 260px; }
+    }
+
+    @media (max-width: 520px) {
+      .sizes-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      body { padding: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 256 256">
+          <path d="M118 22c1.8 24.4 8.6 44.6 20.4 60.6C154.4 100.4 174.6 107.2 199 109c-24.4 1.8-44.6 8.6-60.6 20.4C120.4 145.4 113.6 165.6 111 190c-1.8-24.4-8.6-44.6-20.4-60.6C74.6 113.4 54.4 106.6 30 105c24.4-1.8 44.6-8.6 60.6-20.4C106.6 68.6 113.4 48.4 118 22z"
+            fill="#f3eedb" />
+          <path d="M190 34c.9 9.4 3.6 17.2 8.2 23.4 6.2 4.6 14 7.3 23.4 8.2-9.4.9-17.2 3.6-23.4 8.2-4.6 6.2-7.3 14-8.2 23.4-.9-9.4-3.6-17.2-8.2-23.4-6.2-4.6-14-7.3-23.4-8.2 9.4-.9 17.2-3.6 23.4-8.2 4.6-6.2 7.3-14 8.2-23.4z"
+            fill="#d9bd72" />
+        </svg>
+      </div>
+      <div>
+        <span class="eyebrow">Identidade visual · Art Agent</span>
+        <h1>Ícone do programa</h1>
+        <p>A estrela do Art em um selo grafite com acentos dourados — legível de 256&nbsp;px a 16&nbsp;px.</p>
+      </div>
+      <span class="hero-badge">SVG → .ICO</span>
+    </header>
+
+    <main class="grid">
+      <!-- Prévia -->
+      <section class="card" aria-labelledby="preview-title">
+        <div class="card-head">
+          <h2 id="preview-title">Prévia</h2>
+          <div class="stage-switch" role="group" aria-label="Fundo da prévia">
+            <button type="button" data-bg="claro" aria-pressed="true">Claro</button>
+            <button type="button" data-bg="escuro" aria-pressed="false">Escuro</button>
+            <button type="button" data-bg="xadrez" aria-pressed="false">Transparente</button>
+          </div>
+        </div>
+
+        <div class="stage bg-claro" id="stage">
+          <div class="icon-big" id="iconBig" aria-label="Ícone do Art Agent em 256 px"></div>
+        </div>
+
+        <div class="sizes-row" aria-label="Prévia nos tamanhos reais do Windows">
+          <div class="size-tile">
+            <div class="slot"><svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true"></svg></div>
+            <small>16 px</small>
+          </div>
+          <div class="size-tile">
+            <div class="slot"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"></svg></div>
+            <small>32 px</small>
+          </div>
+          <div class="size-tile">
+            <div class="slot"><svg width="48" height="48" viewBox="0 0 256 256" aria-hidden="true"></svg></div>
+            <small>48 px</small>
+          </div>
+          <div class="size-tile">
+            <div class="slot checker"><svg width="64" height="64" viewBox="0 0 256 256" aria-hidden="true"></svg></div>
+            <small>256 px</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- Exportação -->
+      <section class="card" aria-labelledby="export-title">
+        <h2 id="export-title">Exportar</h2>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="primary" id="downloadIco">Baixar icon.ico</button>
+          <button type="button" class="ghost" id="downloadPng">Baixar PNG 512</button>
+          <p class="hint">O .ico inclui 16, 24, 32, 48, 64, 128 e 256 px — o mesmo arquivo usado pelo instalador e pela bandeja do Art.</p>
+        </div>
+
+        <h3>Prompt de reprodução</h3>
+        <textarea id="promptText" class="prompt-box" readonly aria-label="Prompt de reprodução do ícone"></textarea>
+        <div class="row-buttons" style="margin-top:8px">
+          <button type="button" class="ghost" id="copyPrompt">Copiar prompt</button>
+          <button type="button" class="ghost" id="openProcess">Ver Processo de Criação</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>Art Agent · ícone desenhado em SVG inline, sem imagens externas.</footer>
+  </div>
+
+  <div class="live-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="processModal" aria-labelledby="process-title">
+    <button type="button" class="dialog-close" id="closeProcess" aria-label="Fechar">×</button>
+    <span class="eyebrow">Processo de criação</span>
+    <h2 id="process-title">Como o ícone foi pensado</h2>
+
+    <h3>1. O que identifiquei no projeto</h3>
+    <p>O <b>Art Agent</b> é um assistente pessoal local com uma interface de “estúdio pessoal”:
+      fundo em ovo claro, páginas suaves e acentos grafite e dourados. O logo do programa já era
+      uma <b>estrela/sparkle creme</b> dentro de um quadrado grafite arredondado — o mesmo símbolo
+      aparece no menu lateral, no avatar e nas respostas. O ícone precisava continuar essa marca
+      e funcionar tanto na barra de tarefas quanto no instalador.</p>
+
+    <h3>2. Paleta e metáfora visual</h3>
+    <div class="process-grid">
+      <div class="swatch"><i style="background:#262722"></i><span>Grafite <code>#262722</code></span></div>
+      <div class="swatch"><i style="background:linear-gradient(135deg,#2b2c27,#1a1b17)"></i><span>Fundo <code>#2b2c27 → #1a1b17</code></span></div>
+      <div class="swatch"><i style="background:#f3eedb"></i><span>Creme da estrela <code>#f3eedb</code></span></div>
+      <div class="swatch"><i style="background:#c8ab60"></i><span>Dourado de acento <code>#c8ab60</code></span></div>
+    </div>
+    <p>A estrela grande representa o “pensar” do Art (a mesma forma do logo). A estrela menor em
+      dourado, no alto à direita, é o “insight”/resultado; o ponto dourado embaixo equilibra a
+      composição. O fundo grafite garante contraste alto em qualquer barra de tarefas, e o anel
+      dourado interno remete ao acabamento quente da interface.</p>
+
+    <h3>3. Construção geométrica</h3>
+    <ul>
+      <li>Base: quadrado arredondado em 256×256 (raio ≈ 22%), preenchido com gradiente diagonal
+        grafite e um brilho radial quente no canto superior esquerdo.</li>
+      <li>Borda interna dourada fina, com opacidade baixa, afastada ~4,5% das bordas.</li>
+      <li>Estrela principal: 8 vértices alternando raio maior e ~17% do maior (pontas finas e
+        lados côncavos), centralizada ligeiramente à esquerda/cima do centro óptico.</li>
+      <li>Mini-estrela dourada e um pequeno círculo dourado completam a leitura em tamanhos
+        grandes, sem poluir os 16 px (as formas grossas continuam nítidas).</li>
+      <li>Exportação: o SVG é rasterizado em canvas em 16, 24, 32, 48, 64, 128 e 256 px;
+        cada PNG entra no formato ICO (cabeçalho ICONDIR + entradas de 16 bytes + PNG),
+        como o Windows espera.</li>
+    </ul>
+    <p class="hint">Este arquivo é autocontido: nenhuma imagem externa, nenhum gerador de imagem.</p>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* O ícone é definido uma única vez, em SVG inline. Tudo (prévia, tamanhos e
+         exportação) deriva deste mesmo desenho. */
+      const ICON_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Art Agent">
+  <defs>
+    <linearGradient id="artBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2c27"/>
+      <stop offset="1" stop-color="#1a1b17"/>
+    </linearGradient>
+    <radialGradient id="artBrilho" cx="0.28" cy="0.18" r="0.9">
+      <stop offset="0" stop-color="#f6e296" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#f6e296" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#artBg)"/>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#artBrilho)"/>
+  <rect x="12" y="12" width="232" height="232" rx="50" fill="none" stroke="#c8ab60" stroke-opacity="0.42" stroke-width="2"/>
+  <polygon points="117.8,46.1 126.7,111.4 192.0,120.3 126.7,129.2 117.8,194.5 108.9,129.2 43.6,120.3 108.9,111.4" fill="#f3eedb"/>
+  <polygon points="190.7,33.3 193.7,57.2 217.6,60.2 193.7,63.2 190.7,87.1 187.7,63.2 163.8,60.2 187.7,57.2" fill="#d9bd72"/>
+  <circle cx="67" cy="190" r="6" fill="#c8ab60" fill-opacity="0.85"/>
+</svg>`.trim();
+
+      const SIZES_ICO = [16, 24, 32, 48, 64, 128, 256];
+      const toast = document.getElementById('toast');
+      let toastTimer = null;
+
+      function avisar(mensagem, erro) {
+        if (!toast) return;
+        toast.textContent = mensagem;
+        toast.classList.toggle('erro', Boolean(erro));
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+      }
+
+      /* ---------- prévia ---------- */
+      const iconBig = document.getElementById('iconBig');
+      iconBig.innerHTML = ICON_SVG;
+
+      document.querySelectorAll('.sizes-row svg').forEach(svg => {
+        svg.innerHTML = ICON_SVG.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+      });
+
+      document.querySelectorAll('[data-bg]').forEach(botao => {
+        botao.addEventListener('click', () => {
+          document.querySelectorAll('[data-bg]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+          botao.setAttribute('aria-pressed', 'true');
+          const stage = document.getElementById('stage');
+          stage.className = 'stage bg-' + botao.dataset.bg;
+        });
+      });
+
+      /* ---------- rasterização ---------- */
+      function svgDataUrl() {
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ICON_SVG);
+      }
+
+      function desenharEm(size) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.decoding = 'sync';
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.clearRect(0, 0, size, size);
+              ctx.drawImage(img, 0, 0, size, size);
+              resolve(canvas);
+            } catch (e) {
+              reject(e);
+            }
+          };
+          img.onerror = () => reject(new Error('Não foi possível rasterizar o SVG.'));
+          img.src = svgDataUrl();
+        });
+      }
+
+      function canvasParaPng(canvas) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob(blob => {
+            if (!blob) {
+              reject(new Error('Canvas não gerou PNG.'));
+              return;
+            }
+            blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf))).catch(reject);
+          }, 'image/png');
+        });
+      }
+
+      function baixar(bytes, nome, tipo) {
+        const blob = new Blob([bytes], { type: tipo || 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = nome;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      /* Monta um .ico válido: ICONDIR (6 bytes) + ICONDIRENTRY (16 bytes cada)
+         + os PNGs embutidos (formato aceito desde o Windows Vista). */
+      function montarIco(entradas) {
+        const total = entradas.reduce((soma, e) => soma + e.png.length, 0);
+        const buffer = new ArrayBuffer(6 + 16 * entradas.length + total);
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+
+        view.setUint16(0, 0, true);                    // reservado
+        view.setUint16(2, 1, true);                    // tipo: ícone
+        view.setUint16(4, entradas.length, true);      // quantidade
+
+        let offsetDir = 6;
+        let offsetDados = 6 + 16 * entradas.length;
+        for (const entrada of entradas) {
+          const lado = entrada.size >= 256 ? 0 : entrada.size;  // 0 significa 256
+          view.setUint8(offsetDir + 0, lado);
+          view.setUint8(offsetDir + 1, lado);
+          view.setUint8(offsetDir + 2, 0);             // cores da paleta
+          view.setUint8(offsetDir + 3, 0);             // reservado
+          view.setUint16(offsetDir + 4, 1, true);      // planos
+          view.setUint16(offsetDir + 6, 32, true);     // bits por pixel
+          view.setUint32(offsetDir + 8, entrada.png.length, true);
+          view.setUint32(offsetDir + 12, offsetDados, true);
+          bytes.set(entrada.png, offsetDados);
+          offsetDir += 16;
+          offsetDados += entrada.png.length;
+        }
+        return bytes;
+      }
+
+      async function gerarEntradas() {
+        const entradas = [];
+        for (const size of SIZES_ICO) {
+          const canvas = await desenharEm(size);
+          entradas.push({ size: size, png: await canvasParaPng(canvas) });
+        }
+        return entradas;
+      }
+
+      document.getElementById('downloadIco').addEventListener('click', async (evento) => {
+        const botao = evento.currentTarget;
+        botao.disabled = true;
+        botao.textContent = 'Gerando .ico…';
+        try {
+          const ico = montarIco(await gerarEntradas());
+          baixar(ico, 'icon.ico', 'image/x-icon');
+          avisar('icon.ico gerado com ' + SIZES_ICO.length + ' tamanhos.');
+        } catch (e) {
+          avisar('Falha ao gerar o .ico: ' + e.message, true);
+        } finally {
+          botao.disabled = false;
+          botao.textContent = 'Baixar icon.ico';
+        }
+      });
+
+      document.getElementById('downloadPng').addEventListener('click', async () => {
+        try {
+          const canvas = await desenharEm(512);
+          const png = await canvasParaPng(canvas);
+          baixar(png, 'icon-512.png', 'image/png');
+          avisar('PNG 512 gerado.');
+        } catch (e) {
+          avisar('Falha ao gerar o PNG: ' + e.message, true);
+        }
+      });
+
+      /* ---------- prompt de reprodução ---------- */
+      const PROMPT = [
+        'Crie o ícone de um programa chamado "Art Agent".',
+        'Desenhe 100% em SVG inline, sem imagens externas: um único arquivo autocontido.',
+        '',
+        'Forma: quadrado arredondado de 256x256 com raio de ~56 px (22%), preenchido com um',
+        'gradiente diagonal do grafite #2b2c27 para #1a1b17. Sobre ele, um brilho radial quente',
+        '(#f6e296 a 22% de opacidade) vindo do canto superior esquerdo, e uma fina borda interna',
+        'arredondada dourada #c8ab60 com 42% de opacidade.',
+        '',
+        'Símbolo: uma estrela de 4 pontas (sparkle) creme #f3eedb, com oito vértices alternando',
+        'raio maior e raio menor ~17% do maior (pontas finas, lados côncavos), centralizada',
+        'ligeiramente acima e à esquerda do centro. No canto superior direito, uma mini-estrela',
+        'dourada #d9bd72 com a mesma geometria. Um pequeno círculo dourado #c8ab60 (opacidade',
+        '0.85) no canto inferior esquerdo equilibra a composição.',
+        '',
+        'Regras: alto contraste, sem gradientes complexos, sem sombras pesadas, legível de 256 px',
+        'a 16 px; para 16 px as formas devem continuar grossas e nítidas. O mesmo desenho deve',
+        'poder ser exportado para .ico com os tamanhos 16, 24, 32, 48, 64, 128, 256 e PNG 512.',
+      ].join('\n');
+      document.getElementById('promptText').value = PROMPT;
+      document.getElementById('copyPrompt').addEventListener('click', async () => {
+        const area = document.getElementById('promptText');
+        try {
+          await navigator.clipboard.writeText(area.value);
+          avisar('Prompt copiado.');
+        } catch (e) {
+          area.focus();
+          area.select();
+          avisar('Selecione e copie manualmente (o navegador bloqueou a área de transferência).');
+        }
+      });
+
+      /* ---------- processo ---------- */
+      const modal = document.getElementById('processModal');
+      document.getElementById('openProcess').addEventListener('click', () => {
+        if (typeof modal.showModal === 'function') modal.showModal();
+        else modal.setAttribute('open', '');
+      });
+      document.getElementById('closeProcess').addEventListener('click', () => modal.close());
+      modal.addEventListener('click', (evento) => {
+        if (evento.target === modal) modal.close();
+      });
+    })();
+  </script>
+</body>
+
+</html>
