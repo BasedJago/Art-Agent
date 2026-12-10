@@ -359,9 +359,15 @@ def _rodar(comando, etapa, env_extra=None) -> str:
         os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
     env['PYTHONIOENCODING'] = 'utf-8'
     env.setdefault('PIP_DISABLE_PIP_VERSION_CHECK', '1')
+    # cwd neutro (data/): no .exe, usar o diretório do bundle como cwd faria o
+    # Python do sandbox importar pacotes parciais extraídos de _MEIPASS.
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
     proc = subprocess.Popen(
         list(comando), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        encoding='utf-8', errors='replace', env=env, cwd=str(ROOT),
+        encoding='utf-8', errors='replace', env=env, cwd=str(DATA),
         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
     )
     linhas = []

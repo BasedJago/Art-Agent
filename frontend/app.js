@@ -38,6 +38,9 @@ let conversasAssinatura = '';
 let configFormDirty = false;
 let configSaveTimer = null;
 let pendingVoiceTranscript = '';
+let pendingAttachments = [];
+let workspaceData = null;
+let anexoUploadando = 0;
 
 const defaults = {
   OpenAI: 'https://api.openai.com/v1',
@@ -724,7 +727,19 @@ function renderMessageBubble(m) {
     const voiceMeta = m.meta?.voice
       ? `<details class="bubble-meta"><summary><span class="meta-arrow">›</span> Áudio ouvido de você</summary><div class="meta-body"><p class="meta-summary">${esc(m.meta.voice)}</p></div></details>`
       : '';
-    return `<div class="bubble user">${esc(m.content)}${voiceMeta}</div>`;
+    const anexos = Array.isArray(m.meta?.anexos) ? m.meta.anexos.filter(Boolean) : [];
+    const anexosHtml = anexos.length
+      ? `<div class="bubble-anexos">${anexos.map(a => `
+          <a class="bubble-anexo${a.extraido === false ? ' falhou' : ''}"
+            href="${esc(API_BASE + '/api/anexos/' + a.id + '/arquivo')}" target="_blank"
+            rel="noopener noreferrer"
+            title="${esc(a.erro || (a.extraido === false ? 'Sem texto extraível' : 'Baixar arquivo original'))}">
+            <span class="bubble-anexo-icone">📄</span>
+            <span class="bubble-anexo-nome">${esc(a.nome || 'arquivo')}</span>
+            <span class="bubble-anexo-meta">${a.chars ? esc(String(a.chars)) + ' caracteres' : (a.extraido === false ? 'sem texto' : '')}</span>
+          </a>`).join('')}</div>`
+      : '';
+    return `<div class="bubble user">${esc(m.content)}${anexosHtml}${voiceMeta}</div>`;
   }
   return `
     <div class="bubble assistant">
@@ -1217,6 +1232,8 @@ function limparJobsAcompanhados() {
 
 async function trocarConversa(id) {
   limparJobsAcompanhados();
+  pendingAttachments = [];
+  renderAnexoChips();
   try {
     await load(id);
     const input = $('#messageInput');
@@ -1230,6 +1247,8 @@ async function trocarConversa(id) {
 async function criarConversa() {
   const btn = $('#novaConversa');
   if (btn) btn.disabled = true;
+  pendingAttachments = [];
+  renderAnexoChips();
   try {
     const d = await api('/api/conversations', { method: 'POST', body: '{}' });
     if (Array.isArray(d.conversations)) state.conversations = d.conversations;
@@ -1293,6 +1312,301 @@ async function apagarConversaAtual() {
 
 $('#novaConversa').onclick = () => criarConversa();
 $('#apagarConversa').onclick = () => apagarConversaAtual();
+
+/* ---------------- Anexos de documentos ---------------- */
+const ANEXO_MAX_MB = 40;
+
+function formatarBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
+function renderAnexoChips() {
+  const box = $('#anexoChips');
+  if (!box) return;
+  if (!pendingAttachments.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = pendingAttachments.map(a => `
+    <span class="anexo-chip${a.extraido === false ? ' falhou' : ''}"
+      title="${esc(a.erro || (a.extraido === false ? 'Sem texto extraível' : formatarCharsAnexo(a)))}">
+      <span class="anexo-chip-icone">${a.extraido === false ? '⚠️' : '📄'}</span>
+      <span class="anexo-chip-nome">${esc(a.nome || 'arquivo')}</span>
+      <small>${esc(a.chars ? `${a.chars} caracteres` : (a.extraido === false ? 'sem texto' : formatarBytes(a.tamanho)))}</small>
+      <button type="button" class="anexo-chip-remover" data-remover-anexo="${esc(a.id)}"
+        title="Remover anexo" aria-label="Remover ${esc(a.nome || 'anexo')}">×</button>
+    </span>`).join('');
+}
+
+function formatarCharsAnexo(a) {
+  return a.extraido === false ? 'Não foi possível extrair texto' : `${a.chars || 0} caracteres extraídos`;
+}
+
+function removerAnexoPendente(id) {
+  pendingAttachments = pendingAttachments.filter(a => String(a.id) !== String(id));
+  renderAnexoChips();
+}
+
+$('#anexoChips')?.addEventListener('click', e => {
+  const botao = e.target.closest('[data-remover-anexo]');
+  if (botao) removerAnexoPendente(botao.dataset.removerAnexo);
+});
+
+function lerArquivoBase64(arquivo) {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      const resultado = String(leitor.result || '');
+      const virgula = resultado.indexOf(',');
+      resolve(virgula >= 0 ? resultado.slice(virgula + 1) : resultado);
+    };
+    leitor.onerror = () => reject(new Error('não foi possível ler o arquivo'));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+async function enviarAnexoArquivo(arquivo) {
+  const nome = arquivo?.name || 'arquivo';
+  if (!arquivo || !arquivo.size) {
+    showToast(`"${nome}" está vazio.`, 'warn');
+    return;
+  }
+  if (arquivo.size > ANEXO_MAX_MB * 1024 * 1024) {
+    showToast(`"${nome}" é maior que ${ANEXO_MAX_MB} MB.`, 'error');
+    return;
+  }
+  anexoUploadando += 1;
+  renderAnexoChips();
+  showToast(`Processando "${nome}"…`, 'info');
+  try {
+    const base64 = await lerArquivoBase64(arquivo);
+    const d = await api('/api/anexos', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: arquivo.name,
+        tipo: arquivo.type || '',
+        dados_base64: base64
+      })
+    });
+    if (!d.ok || !d.anexo) {
+      showToast(d.erro || `Não foi possível anexar "${nome}".`, 'error');
+      return;
+    }
+    pendingAttachments.push(d.anexo);
+    renderAnexoChips();
+    if (d.aviso) showToast(`${nome}: ${d.aviso}`, 'warn');
+    else showToast(`"${nome}" anexado (${d.anexo.chars} caracteres).`, 'success');
+  } catch (e) {
+    showToast(`Falha ao anexar "${nome}": ${e.message}`, 'error');
+  } finally {
+    anexoUploadando = Math.max(0, anexoUploadando - 1);
+    renderAnexoChips();
+  }
+}
+
+async function anexarArquivos(lista) {
+  const arquivos = [...(lista || [])].slice(0, 12);
+  for (const arquivo of arquivos) await enviarAnexoArquivo(arquivo);
+}
+
+$('#anexar').onclick = () => $('#anexoInput').click();
+$('#anexoInput').onchange = async e => {
+  const arquivos = [...(e.target.files || [])];
+  e.target.value = '';
+  await anexarArquivos(arquivos);
+};
+
+/* Arrastar e soltar arquivos no compositor/na conversa. */
+(function initAnexoDropZone() {
+  const area = $('.composer-wrap');
+  if (!area) return;
+  let profundidade = 0;
+  area.addEventListener('dragenter', e => {
+    if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+    e.preventDefault();
+    profundidade += 1;
+    area.classList.add('arrastando');
+  });
+  area.addEventListener('dragover', e => {
+    if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
+  });
+  area.addEventListener('dragleave', () => {
+    profundidade = Math.max(0, profundidade - 1);
+    if (!profundidade) area.classList.remove('arrastando');
+  });
+  area.addEventListener('drop', async e => {
+    if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    profundidade = 0;
+    area.classList.remove('arrastando');
+    await anexarArquivos(e.dataTransfer.files);
+  });
+  document.addEventListener('paste', async e => {
+    const arquivos = [...(e.clipboardData?.files || [])];
+    if (!arquivos.length) return;
+    if (document.activeElement && document.activeElement.id !== 'messageInput') return;
+    e.preventDefault();
+    await anexarArquivos(arquivos);
+  });
+})();
+
+/* ---------------- Workspace da conversa ---------------- */
+function workspaceAtivo() {
+  const w = state.workspace || workspaceData;
+  return w && w.ativo && w.caminho ? w : null;
+}
+
+function renderWorkspacePill() {
+  const pill = $('#workspacePill');
+  if (!pill) return;
+  const w = workspaceAtivo();
+  if (!w) {
+    pill.classList.add('hidden');
+    return;
+  }
+  pill.classList.remove('hidden');
+  $('#workspacePillNome').textContent = w.nome || 'Workspace';
+  pill.title = `Workspace: ${w.caminho} — clique para gerenciar`;
+}
+
+function renderWorkspaceModal() {
+  const w = workspaceData || state.workspace || {};
+  const atual = $('#workspaceAtual');
+  if (atual) {
+    atual.innerHTML = w.ativo && w.caminho
+      ? `<b>${esc(w.nome || 'Workspace')}</b><code>${esc(w.caminho)}</code>
+         <span class="workspace-count">${esc(String((w.itens || []).length))} item(ns) na prévia</span>`
+      : 'Nenhum Workspace ativo nesta conversa.';
+  }
+  const campo = $('#workspaceCaminho');
+  if (campo && w.caminho && document.activeElement !== campo) campo.value = w.caminho;
+  const remover = $('#workspaceRemover');
+  if (remover) remover.disabled = !(w.ativo && w.caminho);
+  const arvore = $('#workspaceArvore');
+  if (!arvore) return;
+  const itens = Array.isArray(w.itens) ? w.itens : [];
+  if (!w.ativo) {
+    arvore.innerHTML = '<p class="workspace-vazio">Escolha uma pasta para o Art trabalhar dentro dela nesta conversa.</p>';
+    return;
+  }
+  if (!itens.length) {
+    arvore.innerHTML = '<p class="workspace-vazio">Pasta vazia (ou sem itens na prévia).</p>';
+    return;
+  }
+  arvore.innerHTML = itens.map(item => {
+    const nivel = String(item.caminho || '').split('/').length - 1;
+    const pasta = item.tipo === 'pasta';
+    const tamanho = pasta ? '' : formatarBytes(item.tamanho);
+    return `<div class="workspace-item" style="padding-left:${8 + nivel * 16}px" title="${esc(item.caminho)}">
+        <span class="workspace-item-icone">${pasta ? '📁' : '📄'}</span>
+        <span class="workspace-item-nome">${esc(item.nome)}</span>
+        <small>${esc(tamanho)}</small>
+      </div>`;
+  }).join('');
+}
+
+async function carregarWorkspace(silencioso = true) {
+  try {
+    const id = conversaAtualId();
+    const sufixo = id != null ? `?conversation_id=${encodeURIComponent(id)}` : '';
+    const d = await api('/api/workspace' + sufixo);
+    workspaceData = d.workspace || null;
+    if (state) state.workspace = workspaceData;
+    renderWorkspacePill();
+    renderWorkspaceModal();
+    return workspaceData;
+  } catch (e) {
+    if (!silencioso) showToast(`Não foi possível carregar o Workspace: ${e.message}`, 'error');
+    return null;
+  }
+}
+
+async function abrirWorkspaceModal() {
+  const modal = $('#workspaceModal');
+  if (!modal) return;
+  workspaceData = state.workspace || null;
+  renderWorkspaceModal();
+  if (typeof modal.showModal === 'function') modal.showModal();
+  else modal.setAttribute('open', '');
+  await carregarWorkspace();
+}
+
+function fecharWorkspaceModal() {
+  const modal = $('#workspaceModal');
+  if (modal && typeof modal.close === 'function') modal.close();
+}
+
+async function aplicarWorkspace(caminho) {
+  try {
+    const d = await api('/api/workspace', {
+      method: 'POST',
+      body: JSON.stringify({ conversation_id: conversaAtualId(), caminho: caminho || '' })
+    });
+    workspaceData = d.workspace || null;
+    state.workspace = workspaceData;
+    if (d.conversation) state.conversa = { ...(state.conversa || {}), ...d.conversation };
+    const item = (state.conversations || []).find(c => Number(c.id) === Number(state.conversation_id));
+    if (item && d.conversation) item.workspace = d.conversation.workspace;
+    renderWorkspacePill();
+    renderWorkspaceModal();
+    showToast(caminho ? 'Workspace definido para esta conversa.' : 'Workspace removido desta conversa.',
+      'success');
+  } catch (e) {
+    showToast(`Não foi possível salvar o Workspace: ${e.message}`, 'error');
+  }
+}
+
+$('#workspaceBtn').onclick = () => abrirWorkspaceModal();
+$('#workspacePill').onclick = () => abrirWorkspaceModal();
+$('#closeWorkspaceModal').onclick = fecharWorkspaceModal;
+$('#workspaceFechar').onclick = fecharWorkspaceModal;
+$('#workspaceAtualizar').onclick = () => carregarWorkspace(false);
+$('#workspaceEscolher').onclick = async () => {
+  const botao = $('#workspaceEscolher');
+  botao.disabled = true;
+  botao.textContent = 'Escolhendo…';
+  try {
+    const d = await api('/api/workspace/selecionar', { method: 'POST', body: '{}' });
+    if (d.cancelado) return;
+    if (d.ok && d.caminho) {
+      $('#workspaceCaminho').value = d.caminho;
+      await aplicarWorkspace(d.caminho);
+    } else {
+      showToast(d.erro || 'Não foi possível escolher a pasta.', 'error');
+    }
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Escolher pasta…';
+  }
+};
+$('#workspaceAplicar').onclick = async () => {
+  const caminho = ($('#workspaceCaminho').value || '').trim();
+  if (!caminho) {
+    showToast('Digite o caminho ou clique em "Escolher pasta…".', 'warn');
+    return;
+  }
+  await aplicarWorkspace(caminho);
+};
+$('#workspaceRemover').onclick = async () => {
+  const ok = await askConfirm(
+    'Remover Workspace',
+    'A pasta deixará de estar ligada a esta conversa. Nada dentro dela será apagado. Continuar?',
+    'Remover'
+  );
+  if (!ok) return;
+  $('#workspaceCaminho').value = '';
+  await aplicarWorkspace('');
+};
+$('#workspaceModal').addEventListener('click', e => {
+  if (e.target === $('#workspaceModal')) fecharWorkspaceModal();
+});
 
 /* ---------------- Painel lateral de recursos ---------------- */
 const RECURSOS_ABERTO_CHAVE = 'art-recursos-aberto';
@@ -1557,6 +1871,9 @@ function render() {
   renderEsforco();
   syncRecursos();
   syncPermissionFab();
+  renderWorkspacePill();
+  renderAnexoChips();
+  if ($('#workspaceModal')?.open) renderWorkspaceModal();
 
   if (state.config) {
     applyAiConfigToForm(state.config, false);
@@ -1725,6 +2042,12 @@ async function load(argumento = {}) {
     caminho += `?conversation_id=${encodeURIComponent(conversaId)}`;
   }
   state = await api(caminho);
+  state.workspace = state.workspace || (state.conversa && state.conversa.workspace
+    ? { ativo: true, caminho: state.conversa.workspace,
+        nome: String(state.conversa.workspace).split(/[\\/]/).filter(Boolean).pop() || 'Workspace',
+        itens: [] }
+    : null);
+  workspaceData = state.workspace || null;
   if (state.config) {
     localStorage.setItem('art-ai-config', JSON.stringify(state.config));
   }
@@ -2012,7 +2335,11 @@ $$('.suggestion').forEach(b => {
    formulário, pelos botões "message" da interface rica e pelas sugestões. */
 async function enviarMensagem(texto) {
   if (isSending) return;
-  const rawMessage = String(texto ?? '').trim();
+  const anexosParaEnviar = pendingAttachments.slice();
+  let rawMessage = String(texto ?? '').trim();
+  if (!rawMessage && anexosParaEnviar.length) {
+    rawMessage = 'Analise os documentos anexados e me diga o que encontrou.';
+  }
   if (!rawMessage) return;
 
   // Limpa cartões de erro antigos ao mandar uma mensagem nova.
@@ -2038,16 +2365,19 @@ async function enviarMensagem(texto) {
   pendingVoiceTranscript = '';
 
   const localJobId = 'local-' + Date.now();
+  const metaLocal = {};
+  if (voiceUsed) metaLocal.voice = voiceUsed;
+  if (anexosParaEnviar.length) metaLocal.anexos = anexosParaEnviar;
   state.messages = [...(state.messages || []), {
     role: 'user',
     content: rawMessage,
-    meta: voiceUsed ? { voice: voiceUsed } : {},
+    meta: metaLocal,
     created: Date.now() / 1000
   }];
   trackedJobs.set(localJobId, {
     id: localJobId,
     status: 'thinking',
-    step: 'Pensando na resposta...',
+    step: anexosParaEnviar.length ? 'Lendo os documentos anexados...' : 'Pensando na resposta...',
     conversation_id: conversaAtualId()
   });
   render();
@@ -2060,9 +2390,12 @@ async function enviarMensagem(texto) {
         message: rawMessage,
         display_message: rawMessage,
         voice_transcript: voiceUsed,
+        anexos: anexosParaEnviar.map(a => a.id),
         conversation_id: conversaAtualId()
       })
     });
+    pendingAttachments = [];
+    renderAnexoChips();
     trackedJobs.delete(localJobId);
     if (started.conversation_id != null) state.conversation_id = Number(started.conversation_id);
     trackedJobs.set(started.job_id, {
@@ -2095,7 +2428,7 @@ $('#chatForm').onsubmit = e => {
   if (isSending) return;
   const input = $('#messageInput');
   const texto = input.value;
-  if (!texto.trim()) return;
+  if (!texto.trim() && !pendingAttachments.length) return;
   enviarMensagem(texto);
 };
 

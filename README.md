@@ -2,6 +2,12 @@
 
 Assistente local com interface web responsiva e API OpenAI compatível.
 
+> ☕ **O Art foi feito com muito café e carinho.** Se ele te ajudar no dia a dia, um PIX de
+> qualquer valor é um ótimo jeito de incentivar o projeto a continuar evoluindo — sem
+> obrigação nenhuma, claro.
+>
+> **Chave PIX:** `iagosoares1908@gmail.com`
+
 ## Executar
 
 Requer Python 3.10+. Na pasta do projeto, dê duplo clique em **`executar.cmd`** (usa o
@@ -35,6 +41,50 @@ o Art cria automaticamente uma **Conversa inicial** vazia.
 - `POST /api/conversations/<id>` — renomeia (`title`) ou muda o esforço (`effort_mode`).
 - `DELETE /api/conversations/<id>` — apaga a conversa (o Art mantém sempre uma).
 - `DELETE /api/chat?conversation_id=<id>` — limpa as mensagens da conversa.
+
+## Anexar documentos
+
+No compositor, o botão de **clipe** (ou arrastar/soltar, ou colar) anexa arquivos à
+próxima mensagem. O backend extrai o texto e o entrega à IA junto com o pedido; o
+anexo original fica em `data/anexos/<id>/` com o texto extraído em `texto.txt`.
+
+Formatos com extração automática:
+
+- **texto e código**: `.txt`, `.md`, `.csv`, `.json`, `.xml`, `.html`, `.yaml`, `.py`, `.js`, …
+- **Word**: `.docx`/`.docm` (e `.doc` via Microsoft Office instalado);
+- **Excel**: `.xlsx`/`.xlsm` (planilhas, células e valores em cache; `.xls` via Office);
+- **PowerPoint**: `.pptx`/`.pptm` (e `.ppt` via Office);
+- **OpenDocument**: `.odt`, `.ods`, `.odp`;
+- **PDF** (via `pypdf`, já incluído em `data/vendor`, com extrator interno de reserva);
+- **imagens** (`.png`, `.jpg`, `.webp`, `.bmp`, `.tif`…) por OCR do Tesseract;
+- **RTF** e **HTML**.
+
+Limite de 40 MB por arquivo. Se um documento não tiver texto extraível (por exemplo,
+PDF digitalizado), o chip avisa e o Art explica. PDFs/planilhas enormes são truncados
+no contexto com aviso, para a resposta não estourar.
+
+- `POST /api/anexos` — envia (`{nome, dados_base64}`) e devolve `{ok, anexo, preview}`.
+- `GET /api/anexos/<id>/texto` — texto extraído; `GET /api/anexos/<id>/arquivo` — original.
+- `DELETE /api/anexos/<id>` — remove o anexo do disco.
+
+## Workspace (espaço de trabalho da conversa)
+
+Cada conversa pode ter **uma pasta de trabalho própria**: clique no botão de **pasta**
+no compositor (ou na pílula do Workspace) e escolha a pasta no computador onde o Art
+está rodando. A escolha fica **ligada somente àquela conversa** — trocar de conversa
+não muda a pasta da outra, e uma conversa nova começa sem Workspace.
+
+Com o Workspace ativo, a IA tem autonomia total **dentro da pasta escolhida**: criar,
+ler, editar, mover, copiar e apagar arquivos, pastas e subpastas. Ela faz isso pela API
+nativa `workspace` via `call_api` (`listar`, `ler`, `extrair`, `escrever`, `anexar`,
+`criar_pasta`, `mover`, `copiar`, `apagar`, `buscar`, `info`), com proteções contra
+`..`, caminhos absolutos e links que tentem sair da raiz. A raiz em si nunca pode ser
+apagada. O botão "Atualizar" do modal relê a árvore; "Remover Workspace" só desliga a
+pasta (nada é apagado).
+
+- `GET /api/workspace?conversation_id=<id>` — workspace + prévia da árvore.
+- `POST /api/workspace` — define/limpa (`{conversation_id, caminho}`), só no PC local.
+- `POST /api/workspace/selecionar` — abre o seletor de pastas do Windows.
 
 ## Barra de esforço (por conversa)
 
@@ -173,6 +223,8 @@ O Art pode baixar uma cópia exclusiva do Chromium em `data/navegador` (via Play
 
 O download é de aproximadamente 120 MB e ocupa cerca de 290 MB em disco (versão *headless*, só o necessário para renderizar), e **só acontece com a sua permissão**, pedida na interface. Para reverter, use **Apagar Chromium** ou remova a pasta.
 
+No `.exe`, o download roda pelo **driver do próprio Playwright** que já vai embutido (`node.exe` + `cli.js`), sem precisar de Python nem de Playwright instalado no `.venv` — foi assim que o erro `No module named playwright.__main__` deixou de existir. Rodando do código, usa o driver do Playwright do Python atual.
+
 ## Instalações sob permissão
 
 Nada é instalado em silêncio. **Bibliotecas Python vão para o Python sandbox `data/.venv`** —
@@ -296,6 +348,7 @@ backend/          código (servidor, pensador, navegador, agente_web, OCR, voz, 
 data/             TUDO que é recurso/configuração/conteúdo (nada disso fica no código)
   API/            APIs nativas e as criadas pelo Art
   skills/         skills em Markdown
+  anexos/         documentos anexados (original + texto extraído)
   voz/            recursos do ditado por voz + instruções
   prompts.json    prompts editáveis
   data.db         conversas e memórias
@@ -310,6 +363,8 @@ data/             TUDO que é recurso/configuração/conteúdo (nada disso fica 
 ```
 
 As pastas são criadas no primeiro uso. Uma `data/` nova recebe **apenas os recursos que são do programa** (APIs nativas, ícone e textos de referência) — skills, memórias, config, banco e `.venv` começam vazios e são criados pelo próprio Art conforme o uso. O executável empacotado também cria essa pasta sozinho na primeira execução e **não carrega** nada de `data/` de outra instalação.
+
+O **Workspace** não fica dentro de `data/`: é a pasta externa escolhida por conversa, e o caminho fica salvo no banco (`conversations.workspace_path`). Assim o Art trabalha nos arquivos reais do usuário sem copiá-los para dentro do programa.
 
 ## Memória, skills e APIs
 

@@ -8,7 +8,7 @@
   <title>Art Agent</title>
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23262722'/%3E%3Cpath d='M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z' fill='%23f3eedb'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 
 <body>
@@ -153,6 +153,13 @@
             <div id="esforcoSeg" class="esforco-seg"></div>
             <span id="esforcoEstado" class="esforco-estado" aria-live="polite"></span>
           </div>
+          <button type="button" id="workspacePill" class="workspace-pill hidden"
+            title="Abrir o Workspace desta conversa">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            <span id="workspacePillNome">Workspace</span>
+          </button>
         </div>
 
         <div class="chat-head compact">
@@ -226,11 +233,28 @@
         <div class="composer-wrap">
           <div id="apiSuggest" class="api-suggest hidden" role="listbox"
             aria-label="APIs disponíveis para mencionar"></div>
+          <div id="anexoChips" class="anexo-chips hidden" aria-live="polite"></div>
           <form id="chatForm" class="composer">
             <textarea id="messageInput" rows="1"
               placeholder="Mensagem para o Art… use @ para acionar uma API"
               aria-label="Mensagem para o Art"></textarea>
             <div class="composer-actions">
+              <button type="button" class="icon-btn" id="anexar"
+                title="Anexar documentos (PDF, Word, Excel, texto, imagens...)"
+                aria-label="Anexar documentos">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21.4 11.6l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="workspaceBtn"
+                title="Workspace: escolher uma pasta para o Art trabalhar nesta conversa"
+                aria-label="Workspace da conversa">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+              </button>
+              <input type="file" id="anexoInput" class="hidden" multiple
+                aria-label="Escolher arquivos para anexar">
               <button type="button" class="icon-btn" id="voice" title="Ditado por voz" aria-label="Ditado por voz"
                 aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -689,8 +713,41 @@
     </div>
   </dialog>
 
+  <dialog id="workspaceModal" class="error-modal workspace-modal">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">ESPAÇO DE TRABALHO</span>
+        <h2>Workspace da conversa</h2>
+        <p class="modal-description">Escolha uma pasta: o Art pode criar, ler, editar, mover e apagar
+          arquivos e subpastas dentro dela, apenas nesta conversa.</p>
+      </div>
+      <button type="button" id="closeWorkspaceModal" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+
+    <div id="workspaceAtual" class="workspace-atual">Nenhum Workspace ativo nesta conversa.</div>
+
+    <div class="workspace-picker">
+      <input id="workspaceCaminho" type="text" placeholder="C:\caminho\da\pasta"
+        aria-label="Caminho da pasta do Workspace" autocomplete="off" spellcheck="false">
+      <button type="button" id="workspaceEscolher" class="secondary">Escolher pasta…</button>
+      <button type="button" id="workspaceAplicar" class="primary">Aplicar</button>
+    </div>
+    <p class="tool-note">A pasta fica ligada só a esta conversa. Trocar de conversa não muda o
+      Workspace da outra. O Art só age dentro da pasta escolhida.</p>
+
+    <div class="workspace-tree-wrap">
+      <div id="workspaceArvore" class="workspace-tree"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" id="workspaceRemover" class="secondary">Remover Workspace</button>
+      <button type="button" id="workspaceAtualizar" class="secondary">Atualizar</button>
+      <button type="button" id="workspaceFechar" class="primary">Fechar</button>
+    </div>
+  </dialog>
+
   <script src="/art-config.js"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=14"></script>
 </body>
 
 </html>

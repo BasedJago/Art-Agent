@@ -1,4 +1,4 @@
-import ast, configparser, importlib.util, json, os, secrets, socket, sqlite3, subprocess, sys, threading, time, unicodedata, urllib.request, urllib.error, urllib.parse, html, re, traceback, atexit, uuid
+import ast, base64, configparser, importlib.util, json, os, secrets, socket, sqlite3, subprocess, sys, threading, time, unicodedata, urllib.request, urllib.error, urllib.parse, html, re, traceback, atexit, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -159,6 +159,12 @@ def _garantir_esquema(c):
             c.execute('ALTER TABLE messages ADD COLUMN conversation_id INTEGER')
         except sqlite3.OperationalError:
             pass
+    colunas_conv = {linha[1] for linha in c.execute('PRAGMA table_info(conversations)')}
+    if 'workspace_path' not in colunas_conv:
+        try:
+            c.execute("ALTER TABLE conversations ADD COLUMN workspace_path TEXT NOT NULL DEFAULT ''")
+        except sqlite3.OperationalError:
+            pass
     c.execute('CREATE INDEX IF NOT EXISTS idx_messages_conversa ON messages(conversation_id, id)')
     if not c.execute('SELECT 1 FROM conversations LIMIT 1').fetchone():
         agora = time.time()
@@ -182,6 +188,7 @@ def _fmt_conversa(row):
         'updated': float(row['updated'] or 0),
         'effort_mode': esforco_cognitivo.modo_valido(row['effort_mode'] or 'auto'),
         'effort_level': int(row['effort_level'] or 0),
+        'workspace': (str(row['workspace_path'] or '') if 'workspace_path' in chaves else ''),
         'message_count': int(row['message_count'] or 0) if 'message_count' in chaves else 0,
     }
 
@@ -218,7 +225,7 @@ def criar_conversa(c, titulo='Nova conversa'):
     return obter_conversa(c, cur.lastrowid)
 
 
-def atualizar_conversa(c, conversation_id, titulo=None, effort_mode=None):
+def atualizar_conversa(c, conversation_id, titulo=None, effort_mode=None, workspace=None):
     conversa = obter_conversa(c, conversation_id)
     if not conversa:
         return None
@@ -229,6 +236,9 @@ def atualizar_conversa(c, conversation_id, titulo=None, effort_mode=None):
     if effort_mode is not None:
         campos.append('effort_mode=?')
         valores.append(esforco_cognitivo.modo_valido(effort_mode))
+    if workspace is not None:
+        campos.append('workspace_path=?')
+        valores.append(str(workspace).strip()[:2000])
     if campos:
         campos.append('updated=?')
         valores.append(time.time())
@@ -287,6 +297,104 @@ def tocar_conversa(c, conversation_id, titulo=None, nivel=None):
 
 
 db().close()
+
+
+# ---------------------------------------------------------------------------
+# Workspace: uma pasta por conversa
+# ---------------------------------------------------------------------------
+
+def _workspace_caminho(valor):
+    """Normaliza o caminho do Workspace ('' quando vazio/inválido)."""
+    texto = str(valor or '').strip()
+    if not texto:
+        return ''
+    try:
+        caminho = Path(texto).expanduser()
+        if not caminho.is_absolute():
+            return ''
+        caminho = caminho.resolve()
+    except OSError:
+        return ''
+    return str(caminho) if caminho.is_dir() else ''
+
+
+def _workspace_arvore(caminho, profundidade=2, limite=200):
+    """Tree resumida (profundidade limitada) para mostrar na interface."""
+    raiz = Path(caminho)
+    itens = []
+    try:
+        for atual, pastas, arquivos in os.walk(raiz):
+            nivel = len(Path(atual).relative_to(raiz).parts)
+            for nome in sorted(pastas) + sorted(arquivos):
+                item = Path(atual) / nome
+                try:
+                    estado = item.stat()
+                except OSError:
+                    continue
+                itens.append({
+                    'nome': nome,
+                    'caminho': item.relative_to(raiz).as_posix(),
+                    'tipo': 'pasta' if item.is_dir() else 'arquivo',
+                    'tamanho': 0 if item.is_dir() else estado.st_size,
+                    'modificado': estado.st_mtime,
+                })
+                if len(itens) >= limite:
+                    break
+            if len(itens) >= limite or nivel + 1 >= max(1, profundidade):
+                pastas[:] = []
+            if len(itens) >= limite:
+                break
+    except OSError:
+        pass
+    return itens
+
+
+def _workspace_resumo(conversa):
+    caminho = _workspace_caminho((conversa or {}).get('workspace'))
+    if not caminho:
+        return {'caminho': '', 'ativo': False, 'nome': '', 'existe': False, 'itens': []}
+    raiz = Path(caminho)
+    return {
+        'caminho': caminho,
+        'ativo': True,
+        'nome': raiz.name,
+        'existe': raiz.is_dir(),
+        'itens': _workspace_arvore(caminho) if raiz.is_dir() else [],
+    }
+
+
+def _workspace_contexto(conversa):
+    """Registra o Workspace da conversa no contexto da thread atual."""
+    try:
+        from backend import workspace_context
+    except Exception:  # noqa: BLE001
+        return ''
+    caminho = _workspace_caminho((conversa or {}).get('workspace'))
+    workspace_context.definir(caminho)
+    return caminho
+
+
+def _selecionar_pasta_windows():
+    """Abre o seletor de pasta do Windows no próprio PC. Devolve o caminho ou ''."""
+    script = (
+        "Add-Type -AssemblyName System.Windows.Forms | Out-Null; "
+        "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+        "$f.Description = 'Escolha a pasta do Workspace do Art'; "
+        "$f.ShowNewFolderButton = $true; "
+        "if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { "
+        "[Console]::Out.Write($f.SelectedPath) }"
+    )
+    try:
+        proc = subprocess.run(
+            ['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass',
+             '-Command', script],
+            capture_output=True, text=True, timeout=300,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+    except Exception as e:  # noqa: BLE001
+        log_exception('workspace.selecionar', e)
+        return ''
+    return _workspace_caminho((proc.stdout or '').strip())
 
 def _read_config_unlocked():
     p = configparser.ConfigParser(interpolation=None)
@@ -604,6 +712,7 @@ NATIVE_APIS = {
     'esforco_cognitivo.py': 'Mede o esforço necessário antes de pensar',
     'dependencias.py': 'Instala bibliotecas e programas com sua permissão',
     'rethinking_api.py': 'Repensa e conserta APIs que falharam no autoteste',
+    'workspace.py': 'Workspace: cria, lê, edita, move e apaga arquivos/pastas da conversa',
 }
 
 def catalog():
@@ -1734,7 +1843,8 @@ def _match_relevant_skills(user_text, skills):
     return [s for _, s in scored[:2]]
 
 def _build_chat_messages(c, context='', use_search=False, plano_pensamento=None,
-                         conversation_id=None, mencoes_api=None):
+                         conversation_id=None, mencoes_api=None, anexos_texto='',
+                         workspace=''):
     if conversation_id:
         history = [dict(x) for x in c.execute(
             'SELECT role,content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 14',
@@ -1803,6 +1913,18 @@ def _build_chat_messages(c, context='', use_search=False, plano_pensamento=None,
     sys_parts.append(p_map.get('autonomia_continuada', DEFAULT_PROMPTS['autonomia_continuada']))
     # Capacidade de PEDIR instalações (sempre com permissão do usuário).
     sys_parts.append(p_map.get('instalacao_autonoma', DEFAULT_PROMPTS['instalacao_autonoma']))
+    if anexos_texto:
+        sys_parts.append(p_map.get('anexos', DEFAULT_PROMPTS['anexos']))
+    if workspace:
+        sys_parts.append(p_map.get('workspace', DEFAULT_PROMPTS['workspace']))
+        sys_parts.append(
+            'WORKSPACE ATIVO desta conversa: `{}`.\n'
+            'Você pode criar, ler, editar, mover, copiar e apagar arquivos e pastas '
+            'dentro dessa pasta usando a API `workspace` via call_api (listar, ler, '
+            'extrair, escrever, anexar, criar_pasta, mover, copiar, apagar, buscar). '
+            'Os caminhos são relativos à raiz do Workspace. Antes de mexer em algo '
+            'que já existe, liste/leia para não sobrescrever conteúdo importante.'
+            .format(workspace))
     if mencoes_api:
         sys_parts.append(p_map.get('apis_mencionadas', DEFAULT_PROMPTS['apis_mencionadas']))
         sys_parts.append(
@@ -1844,7 +1966,7 @@ def _build_chat_messages(c, context='', use_search=False, plano_pensamento=None,
 
 def _save_assistant_reply(c, answer, context='', raw_sources=None, action_results=None,
                           thoughts=None, thinking=None, conversation_id=None, ui=None,
-                          recursos=None, pesquisa=None):
+                          recursos=None, pesquisa=None, anexos=None, workspace=''):
     cur = c.execute('INSERT INTO messages(role,content,created,conversation_id) VALUES(?,?,?,?)',
                     ('assistant', answer, time.time(), conversation_id))
     message_id = cur.lastrowid
@@ -1867,9 +1989,17 @@ def _save_assistant_reply(c, answer, context='', raw_sources=None, action_result
         thought_steps.append(f'Executei {len(actions)} ação(ões) interna(s) solicitada(s).')
     if sources:
         thought_steps.append(f'Consultei {len(sources)} página(s) da web como fonte.')
+    if anexos:
+        thought_steps.append(f'Li {len(anexos)} documento(s) anexado(s) pelo usuário.')
+    if workspace:
+        thought_steps.append(f'Usei o Workspace da conversa: {workspace}.')
     meta = {'summary': ' '.join(parts), 'sources': sources, 'actions': actions,
             'thoughts': thought_steps, 'recursos': recursos or {},
             'pesquisa': pesquisa or {}}
+    if anexos:
+        meta['anexos'] = anexos
+    if workspace:
+        meta['workspace'] = workspace
     if ui:
         meta['ui'] = ui
     if thinking:
@@ -1942,7 +2072,8 @@ def _modo_esforco():
     return config().get('app', 'esforco', fallback='auto').strip().lower() or 'auto'
 
 def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search, search_query,
-                    passo=None, ao_navegar=None, conversation_id=None, ao_progresso=None):
+                    passo=None, ao_navegar=None, conversation_id=None, ao_progresso=None,
+                    anexos_ids=None):
     """Pipeline: esforço -> pesquisa autônoma -> (repensar) -> resposta -> interface."""
     def marcar(texto):
         if passo:
@@ -1966,6 +2097,27 @@ def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search,
             (conversation_id,))][::-1]
     finally:
         c.close()
+
+    # Workspace e anexos ficam ligados à conversa desta execução.
+    workspace_ativo = ''
+    try:
+        workspace_ativo = _workspace_contexto(conversa)
+    except Exception as e:  # noqa: BLE001
+        log_exception('workspace.contexto', e)
+    anexos_metas = []
+    anexos_texto = ''
+    if anexos_ids:
+        try:
+            from backend import anexos
+            bloco_anexos = anexos.texto_para_prompt(list(anexos_ids))
+            anexos_metas = bloco_anexos.get('metas') or []
+            if bloco_anexos.get('texto'):
+                anexos_texto = bloco_anexos['texto']
+                context = ('[DOCUMENTOS ANEXADOS PELO USUÁRIO — conteúdo real]\n'
+                           + anexos_texto + ('\n\n' + context if context else ''))
+                marcar('Lendo {} documento(s) anexado(s)...'.format(len(anexos_metas)))
+        except Exception as e:  # noqa: BLE001
+            log_exception('chat.anexos', e)
 
     p_map = prompts()
     modo_global = _modo_esforco()
@@ -2189,7 +2341,8 @@ def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search,
         chat_messages = _build_chat_messages(
             c, context, use_search=bool(pesquisa_info) or use_search,
             plano_pensamento=plano, conversation_id=conversation_id,
-            mencoes_api=mencoes_api)
+            mencoes_api=mencoes_api, anexos_texto=anexos_texto,
+            workspace=workspace_ativo)
     finally:
         c.close()
 
@@ -2436,7 +2589,8 @@ def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search,
                 chat_messages = _build_chat_messages(
                     c, context, use_search=bool(pesquisa_info),
                     plano_pensamento=plano, conversation_id=conversation_id,
-                    mencoes_api=mencoes_api)
+                    mencoes_api=mencoes_api, anexos_texto=anexos_texto,
+                    workspace=workspace_ativo)
             except Exception as e:  # noqa: BLE001
                 log_exception('chat.autonomia.contexto', e)
             instrucao_auto = (p_map.get('continuar_autonomia',
@@ -2506,11 +2660,18 @@ def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search,
             ui=ui,
             recursos=recursos,
             pesquisa=pesquisa_info,
+            anexos=anexos_metas,
+            workspace=workspace_ativo,
         )
         tocar_conversa(c, conversation_id, nivel=plano['nivel'])
         c.commit()
     finally:
         c.close()
+        try:
+            from backend import workspace_context
+            workspace_context.limpar()
+        except Exception:  # noqa: BLE001
+            pass
 
     threading.Thread(target=update_memories_async, args=(display_message + '\n' + answer,), daemon=True).start()
     return {
@@ -2523,6 +2684,8 @@ def _gerar_resposta(user_msg, display_message, context, raw_sources, use_search,
         'recursos': recursos,
         'reavaliacoes': reavaliacoes,
         'ui': ui,
+        'anexos': anexos_metas,
+        'workspace': workspace_ativo,
     }
 
 def _prune_old_jobs_locked(now):
@@ -2560,7 +2723,7 @@ def _list_active_jobs(conversation_id=None):
     return jobs
 
 def _run_chat_job(job_id, epoch, user_msg, display_message, context, raw_sources, use_search,
-                  search_query, conversation_id=None):
+                  search_query, conversation_id=None, anexos_ids=None):
     def passo(texto):
         with _jobs_lock:
             if _chat_epoch != epoch:
@@ -2618,7 +2781,8 @@ def _run_chat_job(job_id, epoch, user_msg, display_message, context, raw_sources
         _update_job(job_id, status='thinking', step='Medindo o esforço necessário...')
         resultado = _gerar_resposta(user_msg, display_message, context, raw_sources,
                                     use_search, search_query, passo=passo, ao_navegar=ao_navegar,
-                                    conversation_id=conversation_id, ao_progresso=ao_progresso)
+                                    conversation_id=conversation_id, ao_progresso=ao_progresso,
+                                    anexos_ids=anexos_ids)
         with _jobs_lock:
             if _chat_epoch != epoch:
                 _jobs[job_id]['status'] = 'cancelled'
@@ -2885,12 +3049,46 @@ class Handler(BaseHTTPRequestHandler):
                     'prompts':prompts(),'catalog':catalog(),
                     'conversations':conversas,'conversation_id':conversation_id,'conversa':conversa,
                     'recursos':recursos,
+                    'workspace':_workspace_resumo(conversa),
                     'active_jobs':_list_active_jobs(conversation_id),
                     'permissoes':ferramentas.pedidos_pendentes(),
                     'navegador':navegador.info(),'rede':rede_info(local),
                     'esforco':{'modo':conversa.get('effort_mode') or 'auto',
                                'nivel':conversa.get('effort_level') or 0},
                 })
+            elif path=='/api/workspace':
+                consulta_qs = urllib.parse.parse_qs(urlparse(self.path).query or '')
+                cid_pedido = (consulta_qs.get('conversation_id') or [None])[0]
+                c=db(); conversa=_resolver_conversa(c, cid_pedido); c.close()
+                self.send_json({'ok': True, 'conversation_id': conversa['id'],
+                                'workspace': _workspace_resumo(conversa)})
+            elif path.startswith('/api/anexos/'):
+                partes = [p for p in path.split('/') if p]
+                anexo_id = partes[2] if len(partes) > 2 else ''
+                acao = partes[3] if len(partes) > 3 else ''
+                try:
+                    from backend import anexos
+                    if acao == 'texto':
+                        self.send_json(anexos.obter_texto(anexo_id))
+                    elif acao == 'arquivo':
+                        caminho_arquivo, nome_arquivo = anexos.obter_arquivo(anexo_id)
+                        if not caminho_arquivo:
+                            self.send_error(404); return
+                        dados_arquivo = caminho_arquivo.read_bytes()
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/octet-stream')
+                        self.send_header('Content-Length', str(len(dados_arquivo)))
+                        self.send_header(
+                            'Content-Disposition',
+                            "attachment; filename*=UTF-8''" + urllib.parse.quote(nome_arquivo or 'anexo'))
+                        self.send_header('Cache-Control', 'no-store')
+                        self.end_headers()
+                        self.wfile.write(dados_arquivo)
+                    else:
+                        self.send_error(404)
+                except Exception as e:  # noqa: BLE001
+                    log_exception('anexos.get', e)
+                    self.send_json({'error': str(e)[:300]}, 500)
             elif path=='/api/conversations':
                 c=db(); conversas=listar_conversas(c); c.close()
                 self.send_json({'conversations':conversas})
@@ -3076,6 +3274,47 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(ferramentas.limpar_sandbox())
                 except Exception as e:  # noqa: BLE001
                     self.send_json({'ok': False, 'erro': str(e)[:300]}, 500)
+            elif path=='/api/anexos':
+                nome = str(data.get('nome') or 'arquivo')[:200]
+                codificado = data.get('dados_base64') or data.get('base64') or ''
+                if not codificado:
+                    self.send_json({'ok': False, 'erro': 'arquivo vazio'}, 400); return
+                try:
+                    bytes_arquivo = base64.b64decode(str(codificado), validate=False)
+                except Exception:
+                    self.send_json({'ok': False, 'erro': 'base64 inválido'}, 400); return
+                try:
+                    from backend import anexos
+                    self.send_json(anexos.salvar(nome, bytes_arquivo, origem='chat'))
+                except Exception as e:  # noqa: BLE001
+                    log_exception('anexos.salvar', e)
+                    self.send_json({'ok': False, 'erro': str(e)[:300]}, 500)
+            elif path=='/api/workspace':
+                if not self.cliente_local():
+                    self.send_json({'error': 'O Workspace só pode ser escolhido no próprio computador.'}, 403)
+                    return
+                cid = data.get('conversation_id')
+                c = db()
+                conversa = _resolver_conversa(c, cid)
+                entrada = data.get('caminho')
+                caminho = _workspace_caminho(entrada)
+                if entrada and not caminho:
+                    c.close()
+                    self.send_json({'ok': False,
+                                    'erro': 'a pasta informada não existe ou não é um caminho absoluto'},
+                                   400)
+                    return
+                conversa = atualizar_conversa(c, conversa['id'], workspace=caminho)
+                c.close()
+                self.send_json({'ok': True, 'conversation': conversa,
+                                'workspace': _workspace_resumo(conversa)})
+            elif path=='/api/workspace/selecionar':
+                if not self.cliente_local():
+                    self.send_json({'error': 'A escolha de pasta só funciona no próprio computador.'}, 403)
+                    return
+                caminho = _selecionar_pasta_windows()
+                self.send_json({'ok': bool(caminho), 'caminho': caminho,
+                                'cancelado': not bool(caminho)})
             elif path=='/api/conversations':
                 c=db()
                 conversa=criar_conversa(c, str(data.get('title') or 'Nova conversa'))
@@ -3085,7 +3324,9 @@ class Handler(BaseHTTPRequestHandler):
                 cid=path.rsplit('/',1)[-1]
                 c=db()
                 conversa=atualizar_conversa(c, cid, titulo=data.get('title'),
-                                            effort_mode=data.get('effort_mode'))
+                                            effort_mode=data.get('effort_mode'),
+                                            workspace=(data.get('workspace')
+                                                       if 'workspace' in data else None))
                 conversas=listar_conversas(c); c.close()
                 if not conversa:
                     self.send_json({'error':'Conversa não encontrada.'},404); return
@@ -3097,13 +3338,27 @@ class Handler(BaseHTTPRequestHandler):
                 search_query=str(data.get('search_query',user)).strip()
                 voice_transcript=str(data.get('voice_transcript','')).strip()[:2000]
                 raw_sources=data.get('sources',[])
+                anexos_ids = [str(x) for x in (data.get('anexos') or []) if str(x).strip()][:12]
+                anexos_meta = []
+                if anexos_ids:
+                    try:
+                        from backend import anexos as modulo_anexos
+                        anexos_meta = modulo_anexos.descrever(anexos_ids)
+                    except Exception as e:  # noqa: BLE001
+                        log_exception('chat.anexos.meta', e)
                 c=db()
                 conversa=_resolver_conversa(c, data.get('conversation_id'))
                 conversation_id=conversa['id']
                 u_cur=c.execute('INSERT INTO messages(role,content,created,conversation_id) VALUES(?,?,?,?)',
                                 ('user',display_message,time.time(),conversation_id))
+                meta_usuario = {}
                 if voice_transcript:
-                    c.execute('INSERT INTO message_meta(message_id,meta) VALUES(?,?)',(u_cur.lastrowid,json.dumps({'voice':voice_transcript},ensure_ascii=False)))
+                    meta_usuario['voice'] = voice_transcript
+                if anexos_meta:
+                    meta_usuario['anexos'] = anexos_meta
+                if meta_usuario:
+                    c.execute('INSERT INTO message_meta(message_id,meta) VALUES(?,?)',
+                              (u_cur.lastrowid, json.dumps(meta_usuario, ensure_ascii=False)))
                 primeiro = conversa.get('message_count', 0) == 0
                 tocar_conversa(c, conversation_id, nivel=None,
                                titulo=_titulo_da_mensagem(display_message) if primeiro else None)
@@ -3120,14 +3375,16 @@ class Handler(BaseHTTPRequestHandler):
                              'display_message':display_message,'created':now,'updated':now,
                              'answer':'','meta':{},'error':'','passos':[{'texto':initial_step,'quando':now}],
                              'navegador':{'url':'','quadros':[],'ativo':False},'recursos':{},
-                             'pesquisa':{},'capturas':[],'conversation_id':conversation_id}
+                             'pesquisa':{},'capturas':[],'conversation_id':conversation_id,
+                             'anexos':anexos_meta}
                         _jobs[job_id]=job
-                    threading.Thread(target=_run_chat_job,args=(job_id,epoch,user,display_message,context,raw_sources,use_search,search_query,conversation_id),daemon=True,name=f'chat-job-{job_id}').start()
+                    threading.Thread(target=_run_chat_job,args=(job_id,epoch,user,display_message,context,raw_sources,use_search,search_query,conversation_id,anexos_ids),daemon=True,name=f'chat-job-{job_id}').start()
                     self.send_json({'job_id':job_id,'status':initial_status,'step':initial_step,
                                     'conversation_id':conversation_id},202); return
                 try:
                     resultado=_gerar_resposta(user,display_message,context,raw_sources,
-                                              use_search,search_query,conversation_id=conversation_id)
+                                              use_search,search_query,conversation_id=conversation_id,
+                                              anexos_ids=anexos_ids)
                 finally:
                     c.close()
                 self.send_json({'answer':resultado['answer'],'meta':resultado['meta'],
@@ -3140,6 +3397,13 @@ class Handler(BaseHTTPRequestHandler):
         consulta_qs = urllib.parse.parse_qs(urlparse(self.path).query or '')
         try:
             if self.negar_acesso():
+                return
+            if path.startswith('/api/anexos/'):
+                try:
+                    from backend import anexos
+                    self.send_json(anexos.remover(path.rstrip('/').rsplit('/', 1)[-1]))
+                except Exception as e:  # noqa: BLE001
+                    self.send_json({'ok': False, 'erro': str(e)[:300]}, 500)
                 return
             c=db()
             if path.startswith('/api/conversations/'):

@@ -22,6 +22,7 @@ leve (HTTP puro). O navegador é um reforço, não uma dependência obrigatória
 from __future__ import annotations
 
 import configparser
+import json
 import os
 import queue
 import re
@@ -170,6 +171,106 @@ def _executavel_completo():
     return None
 
 
+def _driver_playwright() -> list:
+    """Localiza o driver (node.exe + cli.js) do Playwright, inclusive no .exe.
+
+    No executável empacotado o driver inteiro vai para `_MEIPASS/playwright/driver`;
+    usá-lo evita depender de um Playwright instalado no Python sandbox — que era a
+    causa do erro ``No module named playwright.__main__`` ao baixar o Chromium.
+    """
+    candidatos = []
+    try:
+        from playwright._impl._driver import compute_driver_executable
+        no, cli = compute_driver_executable()
+        candidatos.append((Path(no), Path(cli)))
+    except Exception:  # noqa: BLE001 - segue para a descoberta manual
+        pass
+    try:
+        import playwright
+        base = Path(playwright.__file__).resolve().parent / 'driver'
+        candidatos.append((base / 'node.exe', base / 'package' / 'cli.js'))
+    except Exception:  # noqa: BLE001
+        pass
+    meipass = getattr(sys, '_MEIPASS', None)
+    if meipass:
+        base = Path(meipass) / 'playwright' / 'driver'
+        candidatos.append((base / 'node.exe', base / 'package' / 'cli.js'))
+        if not Path(meipass).exists():
+            # onefile às vezes extrai em subpasta; procura o driver por perto.
+            try:
+                for achado in Path(meipass).rglob('playwright/driver/node.exe'):
+                    candidatos.append((achado, achado.parent / 'package' / 'cli.js'))
+                    break
+            except OSError:
+                pass
+    for no, cli in candidatos:
+        try:
+            if no.is_file() and cli.is_file():
+                return [str(no), str(cli)]
+        except OSError:
+            continue
+    return []
+
+
+def _alvo_chromium(driver: list) -> str:
+    """Prefere o headless shell quando o driver empacotado o conhece."""
+    if driver:
+        try:
+            dados = json.loads(
+                (Path(driver[1]).parent / 'browsers.json').read_text(encoding='utf-8'))
+            nomes = {str(item.get('name')) for item in dados.get('browsers', [])}
+            if 'chromium-headless-shell' in nomes:
+                return 'chromium-headless-shell'
+        except (OSError, ValueError):
+            pass
+    return 'chromium'
+
+
+def _comandos_instalar_chromium(python: str = '') -> list:
+    """Comandos para baixar o Chromium.
+
+    Primeiro tenta o driver do próprio Playwright (node + cli.js), que funciona
+    direto no `.exe` sem precisar de Python externo. Se o driver não existir,
+    instala o Playwright no `.venv` e usa o Python do sandbox como reserva.
+    """
+    driver = _driver_playwright()
+    if driver:
+        return [driver + ['install', _alvo_chromium(driver)]]
+    if not python:
+        return []
+    script = (
+        'import runpy, sys\n'
+        'def instalar(alvo):\n'
+        '    sys.argv = ["playwright", "install", alvo]\n'
+        '    runpy.run_module("playwright", run_name="__main__")\n'
+        'try:\n'
+        '    instalar("chromium-headless-shell")\n'
+        'except SystemExit as erro:\n'
+        '    if erro.code not in (0, None):\n'
+        '        instalar("chromium")\n'
+    )
+    return [
+        [python, '-m', 'pip', 'install', '--upgrade', 'playwright'],
+        [python, '-c', script],
+    ]
+
+
+# Compatibilidade com o nome antigo.
+def _comando_instalar_chromium_antigo(python: str) -> list:
+    script = (
+        'import runpy, sys\n'
+        'def instalar(alvo):\n'
+        '    sys.argv = ["playwright", "install", alvo]\n'
+        '    runpy.run_module("playwright", run_name="__main__")\n'
+        'try:\n'
+        '    instalar("chromium-headless-shell")\n'
+        'except SystemExit as erro:\n'
+        '    if erro.code not in (0, None):\n'
+        '        instalar("chromium")\n'
+    )
+    return [python, '-c', script]
+
+
 def _viewport(pagina) -> dict:
     """Tamanho da área visível em pixels CSS (para converter OCR -> clique)."""
     try:
@@ -231,24 +332,9 @@ def info() -> dict:
 # ---------------------------------------------------------------------------
 
 def _comando_instalar_chromium(python: str) -> list:
-    """Instala primeiro o *headless shell* (leve); o Chromium completo é reserva.
-
-    `chromium` completo pesa ~450 MB; o headless shell, ~290 MB, e é tudo que o
-    Art precisa (só renderiza). Em versões antigas do Playwright o alvo
-    `chromium-headless-shell` não existe e o código cai no alvo tradicional.
-    """
-    script = (
-        'import runpy, sys\n'
-        'def instalar(alvo):\n'
-        '    sys.argv = ["playwright", "install", alvo]\n'
-        '    runpy.run_module("playwright", run_name="__main__")\n'
-        'try:\n'
-        '    instalar("chromium-headless-shell")\n'
-        'except SystemExit as erro:\n'
-        '    if erro.code not in (0, None):\n'
-        '        instalar("chromium")\n'
-    )
-    return [python, '-c', script]
+    """Compatibilidade: devolve o último comando da instalação do Chromium."""
+    comandos = _comandos_instalar_chromium(python)
+    return comandos[-1] if comandos else []
 
 
 def preparar(confirmado=None) -> dict:
@@ -272,27 +358,34 @@ def preparar(confirmado=None) -> dict:
             )
         return resultado
 
-    # O download do Chromium roda pelo Python sandbox de data/.venv.
-    preparo_sandbox = ferramentas.garantir_sandbox()
-    if not preparo_sandbox.get('ok'):
-        return {
-            'ok': False, 'status': 'sandbox',
-            'erro': preparo_sandbox.get('erro') or
-                    'Não foi possível preparar o Python sandbox (data/.venv).',
-        }
-
-    python = ferramentas._python_executavel()
-    if not python:
-        return {
-            'ok': False, 'status': 'indisponivel',
-            'erro': 'O Python sandbox de data/.venv não está disponível para baixar o Chromium.',
-        }
+    # O download do Chromium usa o driver do Playwright (node) quando existe;
+    # só cai para o Python sandbox se o driver não estiver disponível.
+    python = ''
+    if not _driver_playwright():
+        preparo_sandbox = ferramentas.garantir_sandbox()
+        if not preparo_sandbox.get('ok'):
+            return {
+                'ok': False, 'status': 'sandbox',
+                'erro': preparo_sandbox.get('erro') or
+                        'Não foi possível preparar o Python sandbox (data/.venv).',
+            }
+        python = ferramentas._python_executavel()
+        if not python:
+            return {
+                'ok': False, 'status': 'indisponivel',
+                'erro': 'O Python sandbox de data/.venv não está disponível para baixar o Chromium.',
+            }
     if not ferramentas._internet_ok():
         return {'ok': False, 'status': 'sem_internet',
                 'erro': 'Sem conexão para baixar o Chromium.'}
 
     BROWSERS.mkdir(parents=True, exist_ok=True)
-    comando = _comando_instalar_chromium(python)
+    comandos = _comandos_instalar_chromium(python)
+    if not comandos:
+        return {
+            'ok': False, 'status': 'indisponivel',
+            'erro': 'Não encontrei o driver do Playwright para baixar o Chromium.',
+        }
     detalhe = (
         'O Art quer baixar uma cópia própria do Chromium (navegador livre do Google) '
         'para a pasta data/navegador.\n\n'
@@ -302,6 +395,7 @@ def preparar(confirmado=None) -> dict:
         'já extraído, e não altera o seu navegador pessoal, nem o sistema. '
         'Para desfazer, apague a pasta data/navegador.'
     )
+    env_chromium = {'PLAYWRIGHT_BROWSERS_PATH': str(BROWSERS)}
     if confirmado:
         job_id = ferramentas._novo_id()
         with ferramentas._lock:
@@ -314,8 +408,8 @@ def preparar(confirmado=None) -> dict:
             target=ferramentas._executar_pedido, daemon=True, name='chromium-' + job_id,
             args=(job_id, {
                 'tipo': 'chromium', 'alvo': 'chromium',
-                'comandos': [comando],
-                'env_extra': {'PLAYWRIGHT_BROWSERS_PATH': str(BROWSERS), 'PYTHONPATH': str(ferramentas.VENDOR)},
+                'comandos': comandos,
+                'env_extra': env_chromium,
             }),
         ).start()
         return {'ok': True, 'status': 'instalando', 'job_id': job_id}
@@ -325,9 +419,9 @@ def preparar(confirmado=None) -> dict:
         titulo='Baixar o Chromium próprio do Art',
         detalhe=detalhe,
         alvo='chromium',
-        comandos=[comando],
+        comandos=comandos,
         lembrar_chave='chromium',
-        env_extra={'PLAYWRIGHT_BROWSERS_PATH': str(BROWSERS), 'PYTHONPATH': str(ferramentas.VENDOR)},
+        env_extra=env_chromium,
     )
     return {'ok': False, 'status': 'permissao_pendente', 'pedido': pedido,
             'mensagem': 'Preciso da sua permissão para baixar o Chromium próprio.'}

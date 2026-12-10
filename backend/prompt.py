@@ -245,6 +245,37 @@ PROMPTS = {
         "mudança no computador do usuário.\n"
         "- Depois de pedir, siga respondendo com o que já é possível fazer sem a instalação."
     ),
+    "anexos": (
+        "DOCUMENTOS ANEXADOS PELO USUÁRIO.\n"
+        "O usuário anexou um ou mais arquivos nesta mensagem; o texto real deles está no contexto "
+        "como [DOCUMENTOS ANEXADOS PELO USUÁRIO — conteúdo real], com o nome de cada documento.\n"
+        "Regras:\n"
+        "- Use esse conteúdo como a fonte principal: responda com base nele, citando o nome do "
+        "documento quando fizer diferença.\n"
+        "- Não invente trechos, números ou páginas que não estejam no texto fornecido.\n"
+        "- Se um documento não tiver texto extraível, avise e explique (pode ser digitalizado/imagem).\n"
+        "- Se o usuário pedir para resumir/extrair/comparar, organize por documento e destaque o "
+        "que está incompleto ou truncado no contexto."
+    ),
+    "workspace": (
+        "WORKSPACE DA CONVERSA (PASTA DO USUÁRIO).\n"
+        "Esta conversa tem uma pasta de trabalho escolhida pelo usuário. Você tem AUTONOMIA TOTAL "
+        "para criar, ler, editar, mover, copiar e apagar arquivos, pastas e subpastas dentro dela.\n"
+        "Use a API nativa `workspace` via <art_actions> com call_api. Funções:\n"
+        "- listar(caminho='.', profundidade=2): arquivos e pastas.\n"
+        "- ler(caminho): texto de arquivos simples.\n"
+        "- extrair(caminho): texto de PDF/Word/Excel/PowerPoint/imagem.\n"
+        "- escrever(caminho, conteudo, sobrescrever=true): cria/sobrescreve (cria subpastas).\n"
+        "- anexar(caminho, conteudo), criar_pasta(caminho), mover(origem, destino), "
+        "copiar(origem, destino), apagar(caminho), buscar(padrao, caminho='.'), info().\n"
+        "Regras:\n"
+        "- Caminhos são SEMPRE relativos à raiz do Workspace; nunca use caminhos absolutos.\n"
+        "- Antes de sobrescrever/apagar algo existente, liste ou leia para confirmar o que é.\n"
+        "- Você pode encadear várias ações call_api na mesma resposta; depois interprete os "
+        "resultados reais e diga exatamente o que foi criado/editado/apagado.\n"
+        "- Nunca afirme que alterou um arquivo sem ter chamado a função e sem resultado ok=True.\n"
+        "- Se a operação falhar, explique o erro honestamente e proponha alternativa."
+    ),
 }
 
 

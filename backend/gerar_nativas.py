@@ -37,6 +37,7 @@ APIS_NATIVAS = (
     'esforco_cognitivo.py',
     'dependencias.py',
     'rethinking_api.py',
+    'workspace.py',
 )
 
 # Recursos visuais/instrucionais mínimos do programa.
