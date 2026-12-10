@@ -1,0 +1,24 @@
+DITADO POR VOZ DO ART
+=====================
+
+O Art usa o reconhecimento de fala nativo do Windows
+(Windows.Media.SpeechRecognition), através da biblioteca "winsdk" instalada na
+pasta data/vendor. Não depende do navegador — por isso o antigo erro
+"not-allowed" do WebView2 não acontece mais.
+
+Precisa de:
+1. Um microfone conectado.
+2. Microfone permitido para aplicativos da área de trabalho
+   (Configurações > Privacidade e segurança > Microfone).
+3. A opção "Reconhecimento de fala online" aceita
+   (Configurações > Privacidade e segurança > Fala). O Art consegue ativar
+   isso com um clique pelo próprio aviso de voz.
+4. Pacote de fala do idioma (pt-BR já vem no Windows em português).
+
+Opcional, em data/config.ini, seção [app]:
+  voz_idioma = pt-BR
+  voz_segundos = 12
+
+O áudio do microfone é processado pelo reconhecedor do Windows; quando a
+opção de fala online está ativa, o Windows envia o áudio aos serviços de fala
+da Microsoft, como acontece com o ditado do próprio Windows (Win+H).

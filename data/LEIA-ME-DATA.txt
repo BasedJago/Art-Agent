@@ -1,0 +1,36 @@
+ART AGENT — o que mora na pasta "data"
+=====================================
+
+Esta pasta guarda tudo o que o Art cria, edita ou instala. O executável
+ArtAgent.exe também cria esta pasta sozinho na primeira execução, copiando
+os recursos que vêm embutidos nele.
+
+  API/                 APIs nativas (web_search, esforco_cognitivo, ...) e as
+                       APIs que a própria IA criar.
+  skills/              skills em Markdown (procedimentos reutilizáveis).
+  .venv/               Python SANDBOX do Art: interpretador isolado onde as
+                       bibliotecas são instaladas. No .exe ele baixa um Python
+                       portátil para cá na primeira necessidade. Apagar esta
+                       pasta é seguro (o Art recria quando precisar).
+  voz/                 recursos do ditado por voz (instruções; a biblioteca
+                       winsdk fica em vendor/).
+  vendor/              bibliotecas antigas instaladas pelo próprio Art
+                       (compatibilidade; novas instalações vão para .venv).
+  navegador/           cópia privada do Chromium (só para interagir com páginas).
+  ferramentas/         programas portáteis baixados pelo Art.
+  cache/               arquivos temporários de pesquisa.
+  outputs/             arquivos gerados pelo Art.
+
+Arquivos:
+  config.ini           preferências (IA, portas, esforço, voz, bandeja...).
+  data.db              conversas e memórias.
+  prompts.json         instruções internas da IA (editáveis em Configurações).
+  dependencias.json    registro de bibliotecas/programas instalados.
+  icon.ico / icone.svg ícone do programa (bandeja do sistema e instalador).
+  log.txt              log da sessão atual (some ao encerrar normalmente).
+
+Regras:
+- Você pode editar ou apagar quase tudo aqui; o programa recria o que é
+  essencial sem sobrescrever o que você personalizou.
+- Faça backup desta pasta para levar conversas, memórias e APIs para outro PC.
+- Nada aqui é código do programa: o código fica embutido no ArtAgent.exe.

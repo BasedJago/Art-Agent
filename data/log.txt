@@ -1,0 +1,8 @@
+[2026-12-10 10:35:09] INFO | session | Sessão iniciada.
+[2026-12-10 10:35:09] INFO | rede.bind | API escutando em 0.0.0.0:8765
+[2026-12-10 10:35:09] INFO | rede.url | Acesso pela rede: http://172.29.77.36:8766
+[2026-12-10 10:35:09] INFO | rede.codigo | Código de acesso para outros aparelhos: 301662
+[2026-12-10 10:35:09] INFO | rede.bind | Interface escutando em 0.0.0.0:8766
+[2026-12-10 10:35:09] INFO | rede.bind | API escutando em 0.0.0.0:8765
+[2026-12-10 10:35:09] INFO | rede.url | Acesso pela rede: http://172.29.77.36:8766
+[2026-12-10 10:35:09] INFO | dados | Pasta de dados: \\192.168.100.230\Producao\Controle\Sandbox\Dados\ArtAgent\data

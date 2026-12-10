@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Art Agent">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2c27"/>
+      <stop offset="1" stop-color="#1a1b17"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.28" cy="0.18" r="0.9">
+      <stop offset="0" stop-color="#f6e296" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#f6e296" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#bg)"/>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="url(#brilho)"/>
+  <rect x="12" y="12" width="232" height="232" rx="50" fill="none" stroke="#c8ab60" stroke-opacity="0.42" stroke-width="2"/>
+  <polygon points="117.8,46.1 126.7,111.4 192.0,120.3 126.7,129.2 117.8,194.5 108.9,129.2 43.6,120.3 108.9,111.4" fill="#f3eedb"/>
+  <polygon points="190.7,33.3 193.7,57.2 217.6,60.2 193.7,63.2 190.7,87.1 187.7,63.2 163.8,60.2 187.7,57.2" fill="#d9bd72"/>
+  <circle cx="67" cy="190" r="6" fill="#c8ab60" fill-opacity="0.85"/>
+</svg>
